@@ -13,6 +13,14 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// 24×24 線條圖示
+const stroke = (paths) => `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
+function svg(paths) {
+  const holder = el("span");
+  holder.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+  return holder.firstChild;
+}
+
 /* ---------- 本機儲存 ---------- */
 
 const STORE_KEY = "webradio-dashboard";
@@ -35,6 +43,7 @@ const state = {
   alarmVolume: 70,
   chime: "0", // 整點報時：0 關、1 只在 7–22 時、2 全天
   keepAwake: true,
+  timer: null, // 倒數中是 { end: 結束時刻 }，暫停時是 { left: 剩餘毫秒 }
   forecast: null, // { place, at, daily }
 };
 try {
@@ -104,6 +113,7 @@ let shownDay = "";
 function tick(force) {
   const now = new Date();
   checkAlarms(now);
+  checkTimer();
   const minute = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const day = dateKey(now);
   if (force || minute !== shownMinute) {
@@ -687,6 +697,7 @@ let checkedMinute = 0;
 let wakeLock = null;
 
 const alarmsWanted = () => state.chime !== "0" || state.alarms.some((a) => a.on);
+const bellWanted = () => alarmsWanted() || Boolean(state.timer?.end);
 
 function playBell(file) {
   bell.src = `sounds/${file}.mp3`;
@@ -708,9 +719,9 @@ bell.onended = () => {
 };
 bell.onerror = () => ringing && stopBell();
 
-function ring(time) {
+function ring(text) {
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
-  $("ringTime").textContent = time;
+  $("ringTime").textContent = text;
   $("ringNote").hidden = true;
   $("ringDialog").showModal();
   playBell("birds").catch((error) => {
@@ -738,7 +749,7 @@ function checkAlarms(now) {
 
 // 趁使用者點畫面時先無聲播放一次，之後鬧鐘才能自動出聲
 function prepareBell() {
-  if (bellReady || ringing || !alarmsWanted()) return;
+  if (bellReady || ringing || !bellWanted()) return;
   bellReady = true;
   bell.src = "sounds/birds.mp3";
   bell.muted = true;
@@ -755,7 +766,7 @@ function prepareBell() {
 document.addEventListener("click", prepareBell);
 
 async function updateWakeLock() {
-  const wanted = state.keepAwake && alarmsWanted() && !document.hidden;
+  const wanted = state.keepAwake && bellWanted() && !document.hidden;
   if (!wanted) {
     wakeLock?.release();
     wakeLock = null;
@@ -856,9 +867,81 @@ $("tryAlarm").onclick = () => {
 $("alarmsDialog").onclose = () => ringing && !$("ringDialog").open && stopBell();
 $("ringDialog").onclose = () => ringing && stopBell();
 
+/* ---------- 倒數計時器 ---------- */
+
+const TIMER_ICON = stroke('<path d="M6 3h12M6 21h12M7.500 3v3.500L12 12l4.500-5.500V3M7.500 21v-3.500L12 12l4.500 5.500V21"/>');
+const TIMER_PRESETS = [3, 5, 10, 15, 30, 60];
+
+function timerText() {
+  const { end, left } = state.timer;
+  const seconds = Math.max(0, Math.ceil((end ? end - Date.now() : left) / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return `${hours ? `${hours}:${pad(minutes)}` : pad(minutes)}:${pad(seconds % 60)}`;
+}
+function renderTimer() {
+  const text = state.timer ? timerText() : "";
+  $("openTimer").lastChild.textContent = text;
+  $("openTimer").setAttribute("aria-label", "倒數計時器");
+  $("timerRunning").hidden = !state.timer;
+  $("timerSetup").hidden = Boolean(state.timer);
+  $("timerLeft").textContent = text;
+  $("timerPause").textContent = state.timer?.end ? "暫停" : "繼續";
+}
+function setTimer(timer) {
+  state.timer = timer;
+  save();
+  renderTimer();
+  updateWakeLock();
+}
+const startTimer = (ms) => setTimer({ end: Date.now() + ms });
+function checkTimer() {
+  if (!state.timer) return;
+  const late = Date.now() - state.timer.end; // 暫停時是 NaN，下面兩個比較都不成立
+  if (late > 3 * 60000) return setTimer(null); // 網頁關閉期間早已結束，不再補響
+  if (late >= 0 && !ringing) {
+    setTimer(null);
+    return ring("時間到");
+  }
+  renderTimer();
+}
+$("openTimer").append(svg(TIMER_ICON), el("span"));
+$("timerPresets").append(
+  ...TIMER_PRESETS.map((n) =>
+    el(
+      "button",
+      {
+        type: "button",
+        onclick: () => {
+          startTimer(n * 60000);
+          $("timerPause").focus();
+        },
+      },
+      el("strong", { textContent: n }),
+      "分鐘",
+    ),
+  ),
+);
+$("timerForm").onsubmit = (e) => {
+  e.preventDefault();
+  startTimer(Number($("timerMinutes").value) * 60000);
+  $("timerPause").focus();
+};
+$("timerPause").onclick = () => {
+  const { end, left } = state.timer;
+  setTimer(end ? { left: Math.max(1000, end - Date.now()) } : { end: Date.now() + left });
+};
+$("timerCancel").onclick = () => {
+  setTimer(null);
+  $("timerPresets").firstChild.focus();
+};
+$("openTimer").onclick = () => {
+  renderTimer();
+  $("timerDialog").showModal();
+};
+
 /* ---------- 設定 ---------- */
 
-const stroke = (paths) => `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
 const PALETTE_ICON = stroke(
   '<path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.700-2.200-.4-1.500.5-2.800 2.200-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/>',
 ) + '<circle cx="7.500" cy="12" r="1.400"/><circle cx="10" cy="7.700" r="1.400"/><circle cx="15" cy="7.900" r="1.400"/>';
@@ -871,11 +954,6 @@ const THEMES = [
   ["showa", "昭和童趣", "#cf2f1b", "#ffe27a", '<path d="M11 13h2v9h-2zM12 21c-3 0-5-1.500-5.500-4 3 0 5 1.500 5.500 4zM12 21c3 0 5-1.500 5.500-4-3 0-5 1.500-5.500 4z"/><path d="M6 3.500l3.200 2.700L12 2l2.800 4.200L18 3.500V9a6 6 0 0 1-12 0z"/>'],
   ["scifi", "科幻霓虹", "#22e6ff", "#0a1030", stroke('<path d="M12 2.500c3.500 2.500 4.500 6.500 4.500 10.500l-2 3h-5l-2-3c0-4 1-8 4.500-10.500zM7.500 12L4 15.500V19l5-3M16.500 12l3.500 3.500V19l-5-3M12 18.500V22"/><circle cx="12" cy="9.500" r="1.800"/>')],
 ];
-function svg(paths) {
-  const holder = el("span");
-  holder.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
-  return holder.firstChild;
-}
 function applyTheme() {
   if (!THEMES.some(([id]) => id === state.theme)) state.theme = "mono";
   const root = document.documentElement;

@@ -315,15 +315,17 @@ svg { fill: currentColor; display: block; }
 
 /* 電台 */
 .radio { position: relative; height: calc(224 * var(--u)); padding-top: calc(14 * var(--u)); border-bottom: calc(4 * var(--u)) solid var(--blue); }
-.radio-info { width: calc(500 * var(--u)); }
+.radio-info { width: calc(520 * var(--u)); }
 .radio-info > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #radioMeta { font-size: calc(22 * var(--u)); line-height: calc(28 * var(--u)); }
 #radioName { color: var(--accent); font-size: calc(36 * var(--u)); line-height: calc(44 * var(--u)); }
 .radio-actions { position: absolute; right: 0; top: calc(21 * var(--u)); display: flex; gap: calc(8 * var(--u)); }
-.alarm-button { display: flex; align-items: center; gap: calc(6 * var(--u)); }
-.alarm-button svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
-.alarm-button span:empty { display: none; }
-.alarm-button.on path { fill: currentColor; }
+.radio .mini { display: grid; justify-items: center; align-content: center; width: calc(66 * var(--u)); padding: 0; }
+.mini svg { width: calc(38 * var(--u)); height: calc(38 * var(--u)); }
+.mini span { font-size: calc(18 * var(--u)); font-weight: 700; line-height: 1; }
+.mini span:empty { display: none; }
+.mini:has(span:not(:empty)) svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
+#openAlarms.on path { fill: currentColor; }
 .controls { position: absolute; top: calc(94 * var(--u)); left: 0; width: 100%; height: calc(54 * var(--u)); }
 .controls > * { position: absolute; top: 0; height: calc(54 * var(--u)); }
 .skip { color: var(--accent); width: calc(64 * var(--u)); display: grid; place-items: center; }
@@ -448,6 +450,16 @@ dialog input, dialog select {
 .form .check { display: flex; align-items: center; gap: 10px; }
 .check input { width: 24px; min-height: 24px; flex: none; accent-color: var(--accent); }
 #alarmVolume { padding: 0; border: 0; accent-color: var(--accent); }
+.timer-running { text-align: center; padding: 10px 0 20px; }
+.timer-running > div { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
+.timer-running .box { min-width: 120px; }
+#timerLeft { font-size: clamp(60px, 18vw, 110px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.timer-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.timer-presets button { padding: 14px 4px; border: 2px solid var(--accent); border-radius: 12px; }
+.timer-presets button:hover { background: var(--hover); }
+.timer-presets strong { display: block; font-size: 38px; line-height: 1.1; }
+.timer-form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; margin: 16px 0; }
+.timer-form label { display: grid; gap: 4px; }
 .ring[open] { display: grid; justify-items: center; gap: 16px; width: min(440px, calc(100vw - 24px)); padding: 32px 20px; text-align: center; }
 #ringIcon { color: var(--red); }
 #ringIcon svg { width: 120px; height: 120px; }

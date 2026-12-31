@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0.2.0">
+<link rel="stylesheet" href="style.css?v=0.3.0">
 </head>
 <body>
 <main class="board">
@@ -18,7 +18,7 @@
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
-    <p class="version">v0.2.0<br>網路收音機</p>
+    <p class="version">v0.3.0<br>網路收音機</p>
   </header>
 
   <section class="now" aria-label="現在時間">
@@ -51,7 +51,8 @@
         <h2 id="radioName"></h2>
       </div>
       <div class="radio-actions">
-        <button id="openAlarms" class="box alarm-button" type="button" title="鬧鐘"></button>
+        <button id="openAlarms" class="box mini" type="button" title="鬧鐘"></button>
+        <button id="openTimer" class="box mini" type="button" title="倒數計時器"></button>
         <button id="openStations" class="box" type="button">☰ 選台</button>
       </div>
     </div>
@@ -153,11 +154,30 @@
   </div>
 </dialog>
 
+<dialog id="timerDialog" aria-labelledby="timerTitle">
+  <div class="dlg-head"><h2 id="timerTitle">倒數計時器</h2><button class="box" type="button" data-close>關閉</button></div>
+  <div id="timerRunning" class="timer-running" hidden>
+    <p id="timerLeft" role="timer"></p>
+    <div>
+      <button id="timerPause" class="box solid" type="button"></button>
+      <button id="timerCancel" class="box" type="button">取消</button>
+    </div>
+  </div>
+  <div id="timerSetup">
+    <div id="timerPresets" class="timer-presets"></div>
+    <form id="timerForm" class="timer-form">
+      <label>自訂分鐘<input id="timerMinutes" type="number" inputmode="numeric" min="1" max="600" step="1" required></label>
+      <button class="box solid" type="submit">開始</button>
+    </form>
+  </div>
+  <p class="note">時間到會響鳥叫聲一分鐘，音量和鬧鐘相同。這個網頁必須開著才會響。</p>
+</dialog>
+
 <dialog id="ringDialog" class="ring" aria-labelledby="ringTime">
   <div id="ringIcon"></div>
   <p id="ringTime"></p>
   <p id="ringNote" hidden>瀏覽器擋下了聲音，請先在畫面上點一下，下次鬧鐘才會有聲音。</p>
-  <button class="box solid" type="button" data-close>停止鬧鐘</button>
+  <button class="box solid" type="button" data-close>停止響鈴</button>
 </dialog>
 
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
@@ -168,10 +188,10 @@
   </div>
 </dialog>
 
-<script src="data/towns.js?v=0.2.0"></script>
-<script src="data/map.js?v=0.2.0"></script>
-<script src="data/stations.js?v=0.2.0"></script>
-<script src="map.js?v=0.2.0"></script>
-<script src="app.js?v=0.2.0"></script>
+<script src="data/towns.js?v=0.3.0"></script>
+<script src="data/map.js?v=0.3.0"></script>
+<script src="data/stations.js?v=0.3.0"></script>
+<script src="map.js?v=0.3.0"></script>
+<script src="app.js?v=0.3.0"></script>
 </body>
 </html>
