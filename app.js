@@ -39,16 +39,16 @@ const state = {
   stars: {}, // 收藏：{ 網址: 電台資料 }
   plays: {}, // 收聽次數：{ 網址: 次數 }
   events: [], // [{ id, date: "YYYY-MM-DD", time: "HH:MM" | "", text }]
-  // text 是提醒文字；sound 是 birds 鳥叫、insects 蟲鳴、voice 語音唸出、silent 靜音只顯示文字
+  // text 是提醒文字；sound 是 eagle 大冠鷲、frogs 蛙鳴、voice 語音唸出、silent 靜音只顯示文字
   alarms: [
-    { time: "06:30", on: false, text: "", sound: "birds" },
-    { time: "07:00", on: false, text: "", sound: "birds" },
-    { time: "22:00", on: false, text: "", sound: "birds" },
+    { time: "06:30", on: false, text: "", sound: "eagle" },
+    { time: "07:00", on: false, text: "", sound: "eagle" },
+    { time: "22:00", on: false, text: "", sound: "eagle" },
   ],
   alarmVolume: 70,
   chime: "0", // 整點報時：0 關、1 只在 7–22 時、2 全天
   keepAwake: true,
-  timerSound: "birds",
+  timerSound: "eagle",
   mood: null, // 今日心情 { date: "YYYY-MM-DD", id }
   timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready
   forecast: null, // { place, at, daily }
@@ -57,6 +57,10 @@ try {
   const stored = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
   if (stored.town && !("spot" in stored)) stored.spot = null; // 舊版沒有地點這一層
   Object.assign(state, stored);
+  // 舊版的鳥叫和蟲鳴已換成大冠鷲和蛙鳴
+  const renamed = { birds: "eagle", insects: "frogs" };
+  state.timerSound = renamed[state.timerSound] || state.timerSound;
+  for (const alarm of state.alarms) alarm.sound = renamed[alarm.sound] || alarm.sound;
 } catch {
   // 儲存內容毀損或瀏覽器停用儲存時，使用預設值
 }
@@ -256,12 +260,14 @@ let retries = 0;
 let countPlay = false; // 真的播出聲音才算一次收聽
 let timer = 0;
 
-const TOP_GROUP = "世界熱門 50";
+const OLD_GROUPS = { "世界熱門 50": "世界綜合", 全球古典: "古典音樂" }; // 舊版存下來的分類名稱
 let top50 = { updated: "", stations: [] }; // 每天由 GitHub Actions 更新
 const customStations = () => state.custom.map((s) => ({ ...s, group: "我的電台", area: "自行新增", custom: true }));
 // 所有不重複的電台；收藏或正在聽的電台就算掉出熱門名單也保留
 function allStations() {
-  const kept = [...Object.values(state.stars), state.current].filter(Boolean);
+  const kept = [...Object.values(state.stars), state.current]
+    .filter(Boolean)
+    .map((s) => ({ ...s, group: OLD_GROUPS[s.group] || s.group }));
   const byUrl = new Map();
   for (const s of [...customStations(), ...STATIONS, ...top50.stations, ...kept]) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
   return [...byUrl.values()];
@@ -452,7 +458,7 @@ const GLOBE_ICON = stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3
 // 內建電台的國家：地區開頭不是外國名稱的都是台灣電台
 const AREA_CODES = { 英國: "GB", 德國: "DE", 瑞士: "CH", 法國: "FR", 荷蘭: "NL", 日本: "JP", 美國: "US" };
 const countryOf = (s) => {
-  if (s.cc || s.custom || s.group === TOP_GROUP || s.group === "我的電台") return s.cc;
+  if (s.cc || s.area === "國際" || s.group === "我的電台") return s.cc;
   return Object.entries(AREA_CODES).find(([name]) => s.area.startsWith(name))?.[1] || "TW";
 };
 const countryName = new Intl.DisplayNames(["zh-Hant-TW"], { type: "region" });
@@ -493,15 +499,13 @@ async function openGlobe() {
   }
 }
 const listens = (s) => state.plays[s.url] || 0;
-// 加星的排最前面，其餘依自己的收聽次數；熱門 50 除了加星之外維持點播數排序
+// 加星的排最前面，其餘依自己的收聽次數；沒聽過的熱門電台維持點播數排序
 const byHabit = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]) || listens(b) - listens(a));
-const starsFirst = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]));
 function stationGroups() {
   const groups = {};
   const mine = byHabit(allStations().filter((s) => state.stars[s.url] || listens(s)));
   if (mine.length) groups[MINE_GROUP] = mine;
-  if (top50.stations.length) groups[TOP_GROUP] = starsFirst(top50.stations);
-  for (const s of byHabit([...customStations(), ...STATIONS])) (groups[s.group] ??= []).push(s);
+  for (const s of byHabit(allStations())) (groups[s.group] ??= []).push(s);
   return groups;
 }
 function toggleStar(s) {
@@ -536,7 +540,7 @@ function stationCard(s, current) {
       },
     },
     s.name,
-    el("small", { textContent: s.custom ? new URL(s.url).hostname : openGroup === TOP_GROUP && s.rank ? `第 ${s.rank} 名 · ${s.area}` : s.area }),
+    el("small", { textContent: s.custom ? new URL(s.url).hostname : s.area }),
   );
   if (s.url === current) pick.setAttribute("aria-current", "true");
   const starred = Boolean(state.stars[s.url]);
@@ -567,8 +571,11 @@ function renderStations() {
   if (!openGroup && !query) {
     $("stationList").className = "group-cards";
     $("stationList").replaceChildren(
-      el("button", { type: "button", className: "group-card", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
+      el("button", { type: "button", className: "group-card wide", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
       ...Object.entries(groups).map(([group, list]) => groupCard(group, list, current)),
+      ...(top50.updated
+        ? [el("p", { className: "note", textContent: `各分類含世界熱門 50 台（Radio Browser 近一天點播數，${top50.updated} 更新並檢查過可播放）。` })]
+        : []),
     );
     return;
   }
@@ -580,9 +587,6 @@ function renderStations() {
   $("stationList").className = "station-cards";
   $("stationList").replaceChildren(
     ...(found.length ? found.map((s) => stationCard(s, current)) : [el("p", { className: "empty", textContent: "找不到符合的電台。" })]),
-    ...(openGroup === TOP_GROUP && !query
-      ? [el("p", { className: "note", textContent: `依公開電台目錄 Radio Browser 近一天的點播數排序，${top50.updated} 更新並檢查過可播放。` })]
-      : []),
   );
 }
 function showGroup(group) {
@@ -639,7 +643,7 @@ $("stationForm").onsubmit = (e) => {
 fetch("data/top50.json", { cache: "no-cache" })
   .then((response) => (response.ok ? response.json() : Promise.reject()))
   .then((list) => {
-    top50 = { ...list, stations: list.stations.map((s, i) => ({ ...s, group: TOP_GROUP, rank: i + 1 })) };
+    top50 = list;
     renderRadio();
     if ($("stationsDialog").open) renderStations();
   })
@@ -782,23 +786,34 @@ async function showTownMap(county) {
 }
 async function showSpotMap(county, town, spots) {
   try {
-    const shapes = await loadCounty("shapes", county);
+    const [shapes, villages] = await Promise.all([loadCounty("shapes", county), loadCounty("villages", county)]);
     if (!shapes[town]) throw new Error("shapes");
     $("spotMap").hidden = false;
     spotMap ??= await createMap($("spotMap"), chooseSpot);
     if (picked.county !== county || picked.town !== town) return;
-    spotMap.show(areaView({ [town]: shapes[town] }, spots));
-    spotMap.select(picked.choice);
+    picked.villages = villages[town] || {};
+    const hasVillages = Object.keys(picked.villages).length > 0;
+    spotMap.show(areaView(hasVillages ? picked.villages : { [town]: shapes[town] }, spots, shapes[town]));
+    markSpot();
   } catch {
     $("spotMap").hidden = true;
   }
+}
+// 在地圖上標出地點，並把它所在的村里塗色當作大概範圍
+function markSpot() {
+  const spot = picked.spots.find(([name]) => name === picked.choice);
+  const village = spot && areaContaining(picked.villages || {}, [spot[2], spot[1]]);
+  spotMap?.select(picked.choice, village);
+  $("spotNote").textContent = village
+    ? `${spot[0]}位在${picked.town}${village}。塗色處是${village}的範圍，只表示大概位置，不是${spot[0]}的正式界線。`
+    : "點地圖上的小點，或從下方清單選地點，會標出它所在的村里。";
 }
 // 從地圖或清單選了一個地點
 function chooseSpot(name) {
   picked.choice = name === picked.town ? "" : name;
   $("placeSearch").value = "";
   renderSpots();
-  spotMap?.select(picked.choice);
+  markSpot();
 }
 
 const countyFiles = {}; // 每個縣市的地點（places）和界線（shapes）只下載一次
@@ -816,6 +831,8 @@ async function pickTown(town) {
   const { county } = picked;
   picked.town = town;
   picked.spots = [];
+  picked.villages = {};
+  $("spotNote").textContent = "";
   $("placeTitle").textContent = `${town}：選擇地點`;
   $("placeSearch").value = "";
   $("placeSearch").hidden = true;
@@ -836,7 +853,7 @@ function renderSpots() {
     el(
       "label",
       {},
-      el("input", { type: "radio", name: "spot", value, defaultChecked: value === picked.choice, onchange: () => ((picked.choice = value), spotMap?.select(value)) }),
+      el("input", { type: "radio", name: "spot", value, defaultChecked: value === picked.choice, onchange: () => ((picked.choice = value), markSpot()) }),
       el("span", { textContent: text }),
     );
   const names = picked.spots.map(([name]) => name).filter((name) => name.includes(query));
@@ -951,7 +968,7 @@ const alarmsWanted = () => state.chime !== "0" || state.alarms.some((a) => a.on)
 const bellWanted = () => alarmsWanted() || Boolean(state.timer?.end);
 
 const RING_TIME = 60000;
-const TRY_TEXT = { birds: "試聽鳥叫", insects: "試聽蟲鳴" };
+const TRY_TEXT = { eagle: "試聽大冠鷲", frogs: "試聽蛙鳴" };
 let ringTimer = 0;
 let speaking = null;
 let trying = false; // 正在試聽
@@ -1012,7 +1029,7 @@ function speak(text, onFail) {
   say();
 }
 
-function ring(title, { text = "", sound = "birds", spoken = title } = {}) {
+function ring(title, { text = "", sound = "eagle", spoken = title } = {}) {
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   if (ringing) stopBell();
   $("ringTime").textContent = title;
@@ -1023,7 +1040,7 @@ function ring(title, { text = "", sound = "birds", spoken = title } = {}) {
   const nature = () => {
     speaking = null;
     clearTimeout(ringTimer);
-    playBell(sound === "insects" ? "insects" : "birds").catch((error) => {
+    playBell(sound === "frogs" ? "frogs" : "eagle").catch((error) => {
       if (error.name === "AbortError") return;
       stopBell();
       $("ringNote").hidden = false;
@@ -1054,7 +1071,7 @@ function checkAlarms(now) {
     const alarm = state.alarms.find((a) => a.on && a.time === time);
     if (alarm) return ringAlarm(alarm);
     const chime = state.chime === "2" || (state.chime === "1" && at.getHours() >= 7 && at.getHours() <= 22);
-    if (chime && !ringing && at.getMinutes() === 0) return void playBell("birds-short").catch(stopBell);
+    if (chime && !ringing && at.getMinutes() === 0) return void playBell("eagle-short").catch(stopBell);
   }
 }
 
@@ -1067,7 +1084,7 @@ function prepareBell() {
     hush.volume = 0;
     speechSynthesis.speak(hush);
   }
-  bell.src = "sounds/birds.mp3";
+  bell.src = "sounds/eagle.mp3";
   bell.muted = true;
   bell
     .play()
@@ -1141,13 +1158,13 @@ function renderAlarmCards() {
     ),
   );
 }
-const ALARM_SOUNDS = { birds: "鳥叫", insects: "蟲鳴", voice: "語音唸出", silent: "靜音，只顯示文字" };
+const ALARM_SOUNDS = { eagle: "大冠鷲", frogs: "蛙鳴", voice: "語音唸出", silent: "靜音，只顯示文字" };
 function alarmForm(alarm, i) {
   const label = `第 ${i + 1} 組鬧鐘的`;
   const time = el("input", { type: "time", value: alarm.time, "aria-label": `${label}時間` });
   const sound = el("select", { "aria-label": `${label}聲音` });
   sound.append(...Object.entries(ALARM_SOUNDS).map(([value, textContent]) => el("option", { value, textContent })));
-  sound.value = alarm.sound || "birds";
+  sound.value = alarm.sound || "eagle";
   const text = el("input", {
     type: "text",
     value: alarm.text || "",

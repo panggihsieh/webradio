@@ -64,8 +64,28 @@ function taiwanView() {
   };
 }
 
-// 某縣市的鄉鎮，或單一鄉鎮加上裡面的地點；依範圍自動放大到差不多的大小
-function areaView(shapes, spots = []) {
+function insideRing([x, y], ring) {
+  let inside = false;
+  for (let i = 0, k = ring.length - 1; i < ring.length; k = i++) {
+    const [[xi, yi], [xk, yk]] = [ring[i], ring[k]];
+    if (yi > y !== yk > y && x < ((xk - xi) * (y - yi)) / (yk - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// 這個座標落在哪一塊
+function areaContaining(shapes, [lon, lat]) {
+  return Object.keys(shapes).find((name) => shapes[name].some(([outer]) => insideRing([lon, lat], outer)));
+}
+
+// 某縣市的鄉鎮，或某鄉鎮的村里加上裡面的地點；依範圍自動放大到差不多的大小。
+// frame 是要對準的範圍（多邊形），超出的無人島不畫
+function areaView(shapes, spots = [], frame = null) {
+  if (frame) {
+    const points = frame.flatMap(([outer]) => outer);
+    const near = (k, v) => v > Math.min(...points.map((p) => p[k])) - 0.02 && v < Math.max(...points.map((p) => p[k])) + 0.02;
+    const kept = Object.entries(shapes).map(([name, polygons]) => [name, polygons.filter(([outer]) => near(0, outer[0][0]) && near(1, outer[0][1]))]);
+    shapes = Object.fromEntries(kept.filter(([, polygons]) => polygons.length));
+  }
   const place = (name, point) => {
     const [lon, lat] = movedPoint(Object.keys(shapes).length > 1 && MOVED_TOWNS[name], point);
     return [lon * COS_LAT, lat];
@@ -91,7 +111,7 @@ function areaView(shapes, spots = []) {
   };
 }
 
-// 回傳 { show(view) 換地圖, select(name) 標出選到的區塊或地點 }；點到區塊或地點時呼叫 onPick(名稱)
+// 回傳 { show(view) 換地圖, select(name, around) 標出選到的區塊或地點，around 是地點所在的村里 }；點到區塊或地點時呼叫 onPick(名稱)
 async function createMap(container, onPick) {
   const THREE = await import(THREE_SRC);
   const DEPTH = 0.13;
@@ -118,6 +138,7 @@ async function createMap(container, onPick) {
   let spots = [];
   let pin = null;
   let selected = null;
+  let around = null;
   let hovered = null;
   let frame = 0;
 
@@ -190,7 +211,7 @@ async function createMap(container, onPick) {
     for (const a of order) {
       const [x, y] = toScreen(a.anchor.clone().add(a.group.position));
       a.label.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`;
-      if (!view.crowded) continue;
+      if (!view.crowded || spots.length) continue;
       const w = a.label.offsetWidth / 2;
       const h = a.label.offsetHeight / 2;
       const clash = used.some((u) => Math.abs(u.x - x) < u.w + w && Math.abs(u.y - y) < (u.h + h) * 0.8);
@@ -200,6 +221,10 @@ async function createMap(container, onPick) {
     if (pin?.visible) {
       const [x, y] = toScreen(pin.position.clone().setZ(DEPTH + 0.5));
       pin.userData.label.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
+      // 村里名稱放在圖釘下方，不會和地點名稱疊在一起
+      const village = areas.find((a) => a.name === around);
+      const [vx, vy] = toScreen(pin.position.clone());
+      if (village) village.label.style.transform = `translate(-50%, 0) translate(${vx}px, ${vy + 8}px)`;
     }
     if (moving) draw();
   }
@@ -211,7 +236,7 @@ async function createMap(container, onPick) {
     pinMaterial.color.set(color("--red"));
     for (const a of areas) {
       const on = !spots.length && a.name === selected;
-      a.top.color.set(color(on ? "--red" : a.color));
+      a.top.color.set(color(on ? "--red" : !spots.length ? a.color : a.name === around ? "--mark" : "--north"));
       a.side.color.copy(a.top.color).multiplyScalar(0.6);
       if (a === hovered && !on) a.top.color.lerp(new THREE.Color("#ffffff"), 0.35);
       a.label.classList.toggle("on", on);
@@ -278,9 +303,11 @@ async function createMap(container, onPick) {
   canvas.onpointercancel = () => (drag = null);
   canvas.onpointerleave = () => !drag && hover(null);
 
-  function select(name) {
+  function select(name, village = null) {
     selected = name;
+    around = village;
     hovered = null;
+    if (spots.length) for (const a of areas) a.label.hidden = a.name !== around;
     const spot = spots.find((s) => s.name === name);
     if (pin) {
       pin.visible = Boolean(spot);
@@ -295,7 +322,7 @@ async function createMap(container, onPick) {
   return {
     show(next) {
       view = next;
-      selected = hovered = pin = null;
+      selected = around = hovered = pin = null;
       land.traverse((node) => node.geometry?.dispose());
       for (const a of areas) [a.top, a.side].forEach((material) => material.dispose());
       land.clear();
@@ -303,7 +330,12 @@ async function createMap(container, onPick) {
       areas = view.items.map(makeArea);
       spots = view.spots || [];
       if (spots.length) {
-        areas.forEach((a) => (a.label.hidden = true));
+        for (const { label } of areas) {
+          label.hidden = true;
+          label.onclick = null; // 村里只是標示，不能選
+          label.tabIndex = -1;
+          label.className = "village";
+        }
         const points = spots.map((s) => new THREE.Vector3(...s.at, DEPTH + 0.006));
         land.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), dotMaterial));
         pin = new THREE.Group();

@@ -13,10 +13,14 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 
 第三方資料與程式不適用上述授權，各依其原授權：
 - 地點資料 data/places/ © OpenStreetMap contributors，ODbL 1.0  https://www.openstreetmap.org/copyright
-- 行政區界線 data/towns.js、data/map.js 取自 taiwan-atlas（內政部開放資料）  https://github.com/dkaoster/taiwan-atlas
+- 行政區界線 data/towns.js、data/map.js、data/shapes/、data/villages/ 取自 taiwan-atlas（內政部開放資料）  https://github.com/dkaoster/taiwan-atlas
 - 世界地圖 data/world.json 取自 world-atlas（Natural Earth，公有領域）  https://github.com/topojson/world-atlas
 - 各國位置 data/countries.js 取自 mledoze/countries，ODbL 1.0  https://github.com/mledoze/countries
 - 熱門電台名單 data/top50.json 取自 Radio Browser  https://www.radio-browser.info/
 - three.js、hls.js 由 jsDelivr 載入，分別為 MIT、Apache-2.0
 - 天氣資料由 Open-Meteo 提供，CC BY 4.0  https://open-meteo.com/
 - 電台內容與名稱屬各電台所有
+- 鈴聲 sounds/ 由 iNaturalist 的台灣野外錄音剪接、降噪、混音而成，原錄音皆為 CC BY 4.0
+  大冠鷲：胡正恆 (Jackson Hu)  https://www.inaturalist.org/observations/339711933
+  台北樹蛙：Yung-Lun Lin  https://www.inaturalist.org/observations/335174087
+  小雨蛙：呂一起 (Lyu yi-chi)  https://www.inaturalist.org/observations/361977908

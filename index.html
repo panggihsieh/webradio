@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0.10.0">
+<link rel="stylesheet" href="style.css?v=0.11.0">
 </head>
 <body>
 <main class="board">
@@ -19,7 +19,7 @@
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.10.0 網路收音機</p>
+      <p>v0.11.0 網路收音機</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -129,6 +129,7 @@
   <form id="placeForm">
     <div class="dlg-head"><h2 id="placeTitle"></h2></div>
     <div id="spotMap" class="map small-map"></div>
+    <p id="spotNote" class="note" aria-live="polite"></p>
     <input id="placeSearch" type="search" placeholder="搜尋地點" aria-label="搜尋地點" autocomplete="off">
     <div id="placeList" class="towns"></div>
     <p class="note">地點資料：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 貢獻者</a></p>
@@ -175,10 +176,11 @@
     <label>鬧鐘音量 <span id="alarmVolumeText"></span><input id="alarmVolume" type="range" min="10" max="100" step="5"></label>
     <label class="check"><input id="keepAwake" type="checkbox">鬧鐘開啟時，保持螢幕不關閉</label>
     <div class="form-row">
-      <button class="box" type="button" data-try="birds">試聽鳥叫</button>
-      <button class="box" type="button" data-try="insects">試聽蟲鳴</button>
+      <button class="box" type="button" data-try="eagle">試聽大冠鷲</button>
+      <button class="box" type="button" data-try="frogs">試聽蛙鳴</button>
     </div>
-    <p class="note">每天響一分鐘，響完電台會繼續播放。語音由裝置內建的中文語音唸出，沒有中文語音時改用鳥叫。這個網頁必須開著，裝置也不能休眠，鬧鐘才會響。重新開啟網頁後，請先在畫面上點一下，瀏覽器才允許發出聲音。</p>
+    <p class="note">每天響一分鐘，響完電台會繼續播放。語音由裝置內建的中文語音唸出，沒有中文語音時改用大冠鷲。這個網頁必須開著，裝置也不能休眠，鬧鐘才會響。重新開啟網頁後，請先在畫面上點一下，瀏覽器才允許發出聲音。</p>
+    <p class="note">聲音是台灣野外的實地錄音，經剪接混音，<a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY 4.0</a>：大冠鷲 <a href="https://www.inaturalist.org/observations/339711933" target="_blank" rel="noopener">胡正恆</a>；台北樹蛙 <a href="https://www.inaturalist.org/observations/335174087" target="_blank" rel="noopener">Yung-Lun Lin</a>；小雨蛙 <a href="https://www.inaturalist.org/observations/361977908" target="_blank" rel="noopener">呂一起</a>。</p>
   </div>
 </dialog>
 
@@ -192,12 +194,12 @@
   </div>
   <fieldset id="timerSound" class="sound-pick">
     <legend>時間到的聲音</legend>
-    <label><input type="radio" name="timerSound" value="birds"><span>鳥叫</span></label>
-    <label><input type="radio" name="timerSound" value="insects"><span>蟲鳴</span></label>
+    <label><input type="radio" name="timerSound" value="eagle"><span>大冠鷲</span></label>
+    <label><input type="radio" name="timerSound" value="frogs"><span>蛙鳴</span></label>
   </fieldset>
   <div class="try-pair">
-    <button class="box" type="button" data-try="birds">試聽鳥叫</button>
-    <button class="box" type="button" data-try="insects">試聽蟲鳴</button>
+    <button class="box" type="button" data-try="eagle">試聽大冠鷲</button>
+    <button class="box" type="button" data-try="frogs">試聽蛙鳴</button>
   </div>
   <p class="note">時間到會響一分鐘，音量和鬧鐘相同。這個網頁必須開著才會響。</p>
 </dialog>
@@ -218,11 +220,11 @@
   </div>
 </dialog>
 
-<script src="data/towns.js?v=0.10.0"></script>
-<script src="data/map.js?v=0.10.0"></script>
-<script src="data/stations.js?v=0.10.0"></script>
-<script src="data/countries.js?v=0.10.0"></script>
-<script src="map.js?v=0.10.0"></script>
-<script src="app.js?v=0.10.0"></script>
+<script src="data/towns.js?v=0.11.0"></script>
+<script src="data/map.js?v=0.11.0"></script>
+<script src="data/stations.js?v=0.11.0"></script>
+<script src="data/countries.js?v=0.11.0"></script>
+<script src="map.js?v=0.11.0"></script>
+<script src="app.js?v=0.11.0"></script>
 </body>
 </html>
