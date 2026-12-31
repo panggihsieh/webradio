@@ -1,0 +1,22 @@
+[
+  {"group": "台灣", "region": "", "name": "中廣流行網", "url": "https://n03.rcs.revma.com/aw9uqyxy2tzuv"},
+  {"group": "台灣", "region": "", "name": "i like radio", "url": "https://n02-eu1.rcs.revma.com/s1zttsg3qtzuv"},
+  {"group": "台灣", "region": "", "name": "中廣音樂網", "url": "https://n03.rcs.revma.com/ndk05tyy2tzuv"},
+  {"group": "台灣", "region": "", "name": "ICRT", "url": "https://n03.rcs.revma.com/x27mfpztxp3vv"},
+  {"group": "古典音樂", "region": "美國", "name": "WFMT", "url": "https://wfmt.streamguys1.com/main"},
+  {"group": "古典音樂", "region": "美國", "name": "WQXR", "url": "https://stream.wqxr.org/wqxr"},
+  {"group": "古典音樂", "region": "美國", "name": "YourClassical", "url": "https://cms.stream.publicradio.org/cms.mp3"},
+  {"group": "古典音樂", "region": "法國", "name": "France Musique", "url": "https://icecast.radiofrance.fr/francemusique-midfi.mp3"},
+  {"group": "古典音樂", "region": "法國", "name": "Radio Classique", "url": "https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3"},
+  {"group": "古典音樂", "region": "荷蘭", "name": "NPO Klassiek", "url": "https://icecast.omroep.nl/radio4-bb-mp3"},
+  {"group": "古典音樂", "region": "美國", "name": "Classical KUSC", "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/KUSCMP128.mp3"},
+  {"group": "古典音樂", "region": "英國", "name": "BBC Radio 3", "url": "https://as-hls-ww-live.akamaized.net/pool_23461179/live/ww/bbc_radio_three/bbc_radio_three.isml/bbc_radio_three-audio%3d128000.norewind.m3u8"},
+  {"group": "古典音樂", "region": "英國", "name": "Classic FM", "url": "https://media-ice.musicradio.com/ClassicFMMP3"},
+  {"group": "古典音樂", "region": "德國", "name": "BR-Klassik", "url": "https://dispatcher.rndfnk.com/br/brklassik/live/mp3/mid"},
+  {"group": "古典音樂", "region": "瑞士", "name": "Radio Swiss Classic", "url": "https://stream.srg-ssr.ch/m/rsc_de/mp3_128"},
+  {"group": "New Age", "region": "", "name": "Ambient Sleeping Pill", "url": "https://radio.stereoscenic.com/asp-h"},
+  {"group": "New Age", "region": "", "name": "Klassik Radio Healing", "url": "https://stream.klassikradio.de/healing/mp3-128/"},
+  {"group": "New Age", "region": "", "name": "Nature Radio Sleep", "url": "https://az1.mediacp.eu/listen/natureradiosleep/radio.mp3"},
+  {"group": "大陸科技", "region": "", "name": "科技情报站", "url": "https://rscdn.ajmide.com/r_3144/nglive_3144.m3u8"},
+  {"group": "大陸科技", "region": "", "name": "第一财经", "url": "https://lhttp.qingting.fm/live/276/64k.mp3"}
+]

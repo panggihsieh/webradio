@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Some stations redirect to http://. upgrade-insecure-requests keeps those on https:// as well. -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests; default-src 'self'; img-src 'self' data:; media-src https:; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org https://*.api.radio-browser.info">
+<meta name="description" content="可以自訂地區與電台的網路收音機，附時鐘、農曆、月曆與四日天氣。">
+<meta name="theme-color" content="#111111">
+<title>網路收音機</title>
+<link rel="stylesheet" href="app.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+<header>
+  <h1 id="title">網路收音機</h1>
+  <button id="openSettings" type="button">設定</button>
+</header>
+
+<main>
+  <section id="clock" aria-label="時鐘">
+    <time id="time"></time>
+    <p id="date"></p>
+    <p id="lunar"></p>
+  </section>
+
+  <section id="radio" aria-label="收音機">
+    <div class="row">
+      <div class="grow">
+        <p id="kind"></p>
+        <h2 id="name">讀取電台中…</h2>
+      </div>
+      <button id="star" type="button" aria-pressed="false" aria-label="收藏這一台">☆</button>
+      <button id="openStations" type="button">選台</button>
+    </div>
+    <p id="state" role="status"></p>
+    <div id="controls">
+      <button id="prev" type="button" aria-label="上一台"></button>
+      <button id="play" type="button" aria-label="播放"></button>
+      <button id="next" type="button" aria-label="下一台"></button>
+    </div>
+    <div class="row" id="volumeRow">
+      <button id="mute" type="button" aria-pressed="false" aria-label="靜音"></button>
+      <input id="volume" type="range" min="0" max="100" step="5" aria-label="音量">
+      <output id="level" for="volume"></output>
+    </div>
+    <p id="noVolume" hidden>這台裝置請用機身按鍵調整音量。</p>
+    <label class="row" id="sleepRow">定時停止
+      <select id="sleep">
+        <option value="0">關閉</option>
+        <option value="30">30 分鐘後</option>
+        <option value="60">1 小時後</option>
+        <option value="120">2 小時後</option>
+        <option value="180">3 小時後</option>
+        <option value="240">4 小時後</option>
+      </select>
+      <span id="sleepAt"></span>
+    </label>
+  </section>
+
+  <section id="weather" aria-label="四日天氣">
+    <button id="openPlace" type="button"></button>
+    <div id="forecast">讀取中…</div>
+  </section>
+
+  <section id="calendar" aria-label="月曆">
+    <div class="row">
+      <button id="monthPrev" type="button" aria-label="上個月">❮</button>
+      <button id="month" type="button" class="grow" title="回到本月"></button>
+      <button id="monthNext" type="button" aria-label="下個月">❯</button>
+    </div>
+    <div id="days"></div>
+  </section>
+</main>
+
+<footer>
+  <span>天氣：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></span>
+  <span>電台搜尋：<a href="https://www.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a></span>
+  <span>地名：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span>
+</footer>
+
+<dialog id="stationsBox" aria-labelledby="stationsTitle">
+  <div class="row top"><h2 id="stationsTitle" class="grow">選擇電台</h2><button type="button" data-close>關閉</button></div>
+  <div class="tabs">
+    <button type="button" data-tab="listTab" aria-pressed="true">我的電台</button>
+    <button type="button" data-tab="searchTab" aria-pressed="false">搜尋電台</button>
+    <button type="button" data-tab="customTab" aria-pressed="false">輸入網址</button>
+  </div>
+  <div id="trial" class="row" hidden><span id="trialText" class="grow"></span><button id="trialStop" type="button">停止</button></div>
+  <div id="listTab"><div id="list"></div><button id="restore" type="button" hidden>找回移除的內建電台</button></div>
+  <div id="searchTab" hidden>
+    <form id="searchForm">
+      <label>電台名稱<input id="searchName" type="search" maxlength="60" placeholder="可以留白"></label>
+      <label>國家或地區<select id="searchCountry"></select></label>
+      <label>類型<select id="searchTag"></select></label>
+      <button class="black">搜尋</button>
+    </form>
+    <p id="searchNote" role="status">電台資料由 Radio Browser 的使用者提供，加入前請先試聽。</p>
+    <div id="results"></div>
+  </div>
+  <div id="customTab" hidden>
+    <form id="customForm">
+      <label>電台名稱<input id="customName" required maxlength="60"></label>
+      <label>串流網址<input id="customUrl" type="url" required maxlength="1000" placeholder="https://"></label>
+      <div class="row"><button type="button" id="customTry">試聽</button><button class="black grow">加入我的電台</button></div>
+    </form>
+    <p id="customNote" role="status">網址必須是 https:// 開頭的 MP3、AAC 或 m3u8 串流，不是電台的網頁。</p>
+  </div>
+</dialog>
+
+<dialog id="placeBox" aria-labelledby="placeTitle">
+  <div class="row top"><h2 id="placeTitle" class="grow">選擇地區</h2><button type="button" data-close>關閉</button></div>
+  <form id="placeForm" class="row"><input id="placeName" class="grow" required maxlength="60" aria-label="地名" placeholder="例如：羅東鎮、東京、Paris"><button class="black">搜尋</button></form>
+  <p id="placeNote" role="status"></p>
+  <div id="placeResults"></div>
+  <button id="here" type="button">使用目前位置</button>
+  <div id="places"></div>
+</dialog>
+
+<dialog id="settingsBox" aria-labelledby="settingsTitle">
+  <div class="row top"><h2 id="settingsTitle" class="grow">設定</h2><button type="button" data-close>關閉</button></div>
+  <label>抬頭文字<input id="setTitle" maxlength="20"></label>
+  <label class="check"><input id="setH12" type="checkbox">使用 12 小時制</label>
+  <label class="check"><input id="setLunar" type="checkbox">顯示農曆</label>
+  <label class="check"><input id="setCalendar" type="checkbox">顯示月曆</label>
+  <h3>備份</h3>
+  <p>設定只存在這個瀏覽器。換裝置時，可以匯出後再匯入。</p>
+  <div class="row"><button id="export" type="button" class="grow">匯出設定</button><button id="import" type="button" class="grow">匯入設定</button></div>
+  <input id="importFile" type="file" accept=".json,application/json" hidden>
+  <button id="reset" type="button">全部恢復預設</button>
+  <p id="settingsNote" role="status"></p>
+</dialog>
+
+<audio id="audio" preload="none"></audio>
+<noscript>這個網頁需要開啟 JavaScript。</noscript>
+<script src="app.js"></script>
+</body>
+</html>
