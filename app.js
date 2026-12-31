@@ -652,7 +652,9 @@ function renderPlace() {
   $("openMap").textContent = `${place} ▾ 四日預報`;
 }
 
-let map = null;
+let map = null; // 全台縣市
+let townMap = null; // 縣市內的鄉鎮
+let spotMap = null; // 鄉鎮內的地點
 let picked = { county: "", town: "", spots: [] };
 function pickCounty(county) {
   picked.county = county;
@@ -666,18 +668,53 @@ function pickCounty(county) {
     }),
   );
   $("townDialog").showModal();
-  $("townList").querySelector("[aria-current]")?.scrollIntoView({ block: "center" });
+  showTownMap(county);
+}
+// 下層地圖載入失敗時就收起來，照樣能用下方的清單選
+async function showTownMap(county) {
+  try {
+    const shapes = await loadCounty("shapes", county);
+    if (!shapes[TOWNS[county][0][0]]) throw new Error("shapes");
+    $("townMap").hidden = false;
+    townMap ??= await createMap($("townMap"), pickTown);
+    if (picked.county !== county) return;
+    townMap.show(areaView(shapes));
+    townMap.select(county === state.county ? state.town : null);
+  } catch {
+    $("townMap").hidden = true;
+  }
+}
+async function showSpotMap(county, town, spots) {
+  try {
+    const shapes = await loadCounty("shapes", county);
+    if (!shapes[town]) throw new Error("shapes");
+    $("spotMap").hidden = false;
+    spotMap ??= await createMap($("spotMap"), chooseSpot);
+    if (picked.county !== county || picked.town !== town) return;
+    spotMap.show(areaView({ [town]: shapes[town] }, spots));
+    spotMap.select(picked.choice);
+  } catch {
+    $("spotMap").hidden = true;
+  }
+}
+// 從地圖或清單選了一個地點
+function chooseSpot(name) {
+  picked.choice = name === picked.town ? "" : name;
+  $("placeSearch").value = "";
+  renderSpots();
+  spotMap?.select(picked.choice);
 }
 
-const spotFiles = {}; // 每個縣市的地點檔只下載一次
-function loadSpots(county) {
-  spotFiles[county] ??= fetch(`data/places/${Object.keys(TOWNS).indexOf(county)}.json`)
+const countyFiles = {}; // 每個縣市的地點（places）和界線（shapes）只下載一次
+function loadCounty(kind, county) {
+  const path = `data/${kind}/${Object.keys(TOWNS).indexOf(county)}.json`;
+  countyFiles[path] ??= fetch(path)
     .then((response) => (response.ok ? response.json() : Promise.reject()))
     .catch(() => {
-      delete spotFiles[county];
+      delete countyFiles[path];
       return {};
     });
-  return spotFiles[county];
+  return countyFiles[path];
 }
 async function pickTown(town) {
   const { county } = picked;
@@ -690,12 +727,12 @@ async function pickTown(town) {
   picked.choice = (here && state.spot?.[0]) || "";
   renderSpots();
   $("placeDialog").showModal();
-  const spots = (await loadSpots(county))[town] || [];
+  const spots = (await loadCounty("places", county))[town] || [];
   if (picked.county !== county || picked.town !== town) return;
   picked.spots = spots;
   $("placeSearch").hidden = !spots.length;
   renderSpots();
-  $("placeList").querySelector(":checked")?.scrollIntoView({ block: "center" });
+  showSpotMap(county, town, spots);
 }
 function renderSpots() {
   const query = $("placeSearch").value.trim();
@@ -703,7 +740,7 @@ function renderSpots() {
     el(
       "label",
       {},
-      el("input", { type: "radio", name: "spot", value, defaultChecked: value === picked.choice, onchange: () => (picked.choice = value) }),
+      el("input", { type: "radio", name: "spot", value, defaultChecked: value === picked.choice, onchange: () => ((picked.choice = value), spotMap?.select(value)) }),
       el("span", { textContent: text }),
     );
   const names = picked.spots.map(([name]) => name).filter((name) => name.includes(query));
@@ -717,7 +754,10 @@ $("placeSearch").oninput = renderSpots;
 $("openMap").onclick = async () => {
   $("mapDialog").showModal();
   try {
-    map ??= await createTaiwanMap($("map"), pickCounty);
+    if (!map) {
+      map = await createMap($("map"), pickCounty);
+      map.show(taiwanView());
+    }
     map.select(state.county);
   } catch {
     // 地圖載入失敗（離線或不支援 3D）時，改用縣市按鈕
@@ -1215,7 +1255,67 @@ for (const dialog of document.querySelectorAll("dialog")) {
   dialog.addEventListener("click", (e) => e.target === dialog && e.offsetY < 0 && dialog.close());
 }
 
+/* ---------- 公仔圖 ---------- */
+
+// 圖片放在瀏覽器的 Cache，容量比 localStorage 大，GIF 才存得下
+const AVATAR_CACHE = "webradio-avatar";
+const AVATAR_KEY = "my-avatar";
+const AVATAR_MAX = 20 * 1024 * 1024;
+let avatarUrl = "";
+function showAvatar(blob) {
+  if (avatarUrl) URL.revokeObjectURL(avatarUrl);
+  avatarUrl = blob ? URL.createObjectURL(blob) : "";
+  $("avatar").src = $("avatarPreview").src = avatarUrl || "avatar.png";
+}
+async function loadAvatar() {
+  try {
+    const cache = await caches.open(AVATAR_CACHE);
+    const stored = await cache.match(AVATAR_KEY);
+    if (stored) showAvatar(await stored.blob());
+  } catch {
+    // 無痕模式等情況不能存取時，用內建圖
+  }
+}
+async function setAvatar(file) {
+  $("avatarError").textContent = "";
+  if (file.size > AVATAR_MAX) return ($("avatarError").textContent = "圖片太大，請選 20 MB 以內的檔案。");
+  const test = new Image();
+  const url = URL.createObjectURL(file);
+  try {
+    test.src = url;
+    await test.decode();
+  } catch {
+    return ($("avatarError").textContent = "這個檔案打不開，請選 GIF、PNG、WebP 或 JPG 圖片。");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  showAvatar(file);
+  try {
+    const cache = await caches.open(AVATAR_CACHE);
+    await cache.put(AVATAR_KEY, new Response(file, { headers: { "Content-Type": file.type } }));
+  } catch {
+    $("avatarError").textContent = "圖片已換上，但瀏覽器存不下，重新整理後會變回原本的圖。";
+  }
+}
+$("openAvatar").onclick = () => {
+  $("avatarError").textContent = "";
+  $("avatarDialog").showModal();
+};
+$("avatarPick").onclick = () => $("avatarFile").click();
+$("avatarFile").onchange = (e) => {
+  const [file] = e.target.files;
+  e.target.value = "";
+  if (file) setAvatar(file);
+};
+$("avatarReset").onclick = () => {
+  $("avatarError").textContent = "";
+  showAvatar(null);
+  globalThis.caches?.delete(AVATAR_CACHE);
+};
+
 /* ---------- 啟動 ---------- */
+
+loadAvatar();
 
 applyTheme();
 renderTitle();

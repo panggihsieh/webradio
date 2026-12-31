@@ -93,7 +93,7 @@
   --border: #0a0908;
   color-scheme: dark;
 }
-[data-theme="night"] .version img { opacity: .35; }
+[data-theme="night"] :is(.version, .avatar) img { opacity: .4; }
 [data-theme="night"] .bars i { background: var(--accent); }
 
 * { box-sizing: border-box; margin: 0; }
@@ -172,6 +172,9 @@ svg { fill: currentColor; display: block; }
   height: calc(56 * var(--u));
   border-radius: calc(8 * var(--u));
 }
+.avatar { position: absolute; left: calc(62 * var(--u)); top: calc(9 * var(--u)); width: calc(60 * var(--u)); height: calc(60 * var(--u)); border-radius: calc(8 * var(--u)); }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.avatar-preview { display: block; width: 100%; height: min(260px, 40dvh); margin-bottom: 12px; object-fit: contain; }
 .theme-button svg { width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
 .version { position: absolute; right: 0; top: calc(10 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.4; text-align: right; }
 .version a { display: inline-block; }
@@ -416,6 +419,7 @@ dialog input, dialog select {
 /* 選鄉鎮 */
 #mapDialog { width: min(760px, calc(100vw - 24px)); }
 .map { position: relative; height: min(720px, calc(100dvh - 180px)); overflow: hidden; }
+.small-map { height: min(400px, 46dvh); margin-bottom: 12px; }
 .map canvas { display: block; touch-action: none; cursor: grab; }
 .map-labels button {
   position: absolute;
