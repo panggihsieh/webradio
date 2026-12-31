@@ -31,6 +31,7 @@ const state = {
   county: "嘉義縣",
   town: "竹崎鄉",
   spot: ["奮起湖", 23.504, 120.695], // 鄉鎮內的地點 [名稱, 緯度, 經度]；null 表示整個鄉鎮
+  home: null, // 我的家 { county, town, spot: 地點名稱 | "", at: [緯度, 經度] }
   volume: 55,
   muted: false,
   station: null, // 目前電台的網址
@@ -260,6 +261,8 @@ let retries = 0;
 let countPlay = false; // 真的播出聲音才算一次收聽
 let timer = 0;
 
+// 古典電台另外標出類型，例如「歌劇 · 法國」
+const placeOf = (s) => (s.kind ? `${s.kind} · ${s.area}` : s.area);
 const OLD_GROUPS = { "世界熱門 50": "世界綜合", 全球古典: "古典音樂" }; // 舊版存下來的分類名稱
 let top50 = { updated: "", stations: [] }; // 每天由 GitHub Actions 更新
 const customStations = () => state.custom.map((s) => ({ ...s, group: "我的電台", area: "自行新增", custom: true }));
@@ -283,14 +286,14 @@ function selectStation(url) {
 function renderRadio() {
   const s = currentStation();
   const text = { stopped: "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
-  $("radioMeta").textContent = `${s.group} · ${s.area} / ${text}`;
+  $("radioMeta").textContent = `${s.group} · ${placeOf(s)} / ${text}`;
   $("radioName").textContent = s.name;
   const active = status === "playing" || status === "loading";
   document.body.classList.toggle("active", active);
   document.body.classList.toggle("playing", status === "playing");
   $("play").setAttribute("aria-label", active ? "停止" : "播放");
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: `${s.group} · ${s.area}` });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: `${s.group} · ${placeOf(s)}` });
     navigator.mediaSession.playbackState = active ? "playing" : "paused";
   }
 }
@@ -540,7 +543,7 @@ function stationCard(s, current) {
       },
     },
     s.name,
-    el("small", { textContent: s.custom ? new URL(s.url).hostname : s.area }),
+    el("small", { textContent: s.custom ? new URL(s.url).hostname : placeOf(s) }),
   );
   if (s.url === current) pick.setAttribute("aria-current", "true");
   const starred = Boolean(state.stars[s.url]);
@@ -580,7 +583,7 @@ function renderStations() {
     return;
   }
   const found = query
-    ? byHabit(allStations()).filter((s) => `${s.name} ${s.group} ${s.area}`.toLowerCase().includes(query))
+    ? byHabit(allStations()).filter((s) => `${s.name} ${s.group} ${placeOf(s)}`.toLowerCase().includes(query))
     : onGlobe
       ? byHabit(allStations().filter((s) => countryOf(s) === globeCountry))
       : groups[openGroup];
@@ -758,7 +761,10 @@ let spotMap = null; // 鄉鎮內的地點
 let picked = { county: "", town: "", spots: [] };
 function pickCounty(county) {
   picked.county = county;
+  picked.town = "";
+  picked.townView = picked.spotView = null;
   map?.select(county);
+  showHome();
   $("townTitle").textContent = county;
   $("townList").replaceChildren(
     ...TOWNS[county].map(([town]) => {
@@ -778,8 +784,10 @@ async function showTownMap(county) {
     $("townMap").hidden = false;
     townMap ??= await createMap($("townMap"), pickTown);
     if (picked.county !== county) return;
-    townMap.show(areaView(shapes));
+    picked.townView = areaView(shapes);
+    townMap.show(picked.townView);
     townMap.select(county === state.county ? state.town : null);
+    showHome();
   } catch {
     $("townMap").hidden = true;
   }
@@ -793,12 +801,63 @@ async function showSpotMap(county, town, spots) {
     if (picked.county !== county || picked.town !== town) return;
     picked.villages = villages[town] || {};
     const hasVillages = Object.keys(picked.villages).length > 0;
-    spotMap.show(areaView(hasVillages ? picked.villages : { [town]: shapes[town] }, spots, shapes[town]));
+    picked.spotView = areaView(hasVillages ? picked.villages : { [town]: shapes[town] }, spots, shapes[town]);
+    spotMap.show(picked.spotView);
     markSpot();
   } catch {
     $("spotMap").hidden = true;
   }
 }
+/* 我的家：各層地圖都標出來，並用文字說明相對位置 */
+const homeName = () => `${state.home.county}${state.home.town}${state.home.spot}`;
+const DIRECTIONS = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
+// 從 a 看 b 的方向和直線距離
+function bearing([latA, lonA], [latB, lonB]) {
+  const north = (latB - latA) * 111;
+  const east = (lonB - lonA) * 111.3 * Math.cos((((latA + latB) / 2) * Math.PI) / 180);
+  const km = Math.hypot(north, east);
+  const way = DIRECTIONS[(Math.round(Math.atan2(east, north) / (Math.PI / 4)) + 8) % 8];
+  return { km, text: `${way}方，直線約 ${km < 10 ? km.toFixed(1) : Math.round(km)} 公里` };
+}
+const townAt = (county, town) => TOWNS[county].find(([name]) => name === town).slice(1);
+function countyAt(county) {
+  const towns = TOWNS[county];
+  return [1, 2].map((k) => towns.reduce((sum, t) => sum + t[k], 0) / towns.length);
+}
+function pickedPlace() {
+  const spot = picked.spots.find(([name]) => name === picked.choice);
+  return { county: picked.county, town: picked.town, spot: spot?.[0] || "", at: spot ? [spot[1], spot[2]] : townAt(picked.county, picked.town) };
+}
+function showHome() {
+  const { home } = state;
+  const point = home && [home.at[1], home.at[0]];
+  if (map) map.setHome(home && taiwanView().locate(point, home.county), home?.county);
+  $("mapHome").textContent = home ? `我的家：${homeName()}` : "選好地點後可以按「設為我的家」，地圖上就會標出來。";
+  if (!picked.county) return;
+
+  const sameCounty = home?.county === picked.county;
+  if (townMap && picked.townView) townMap.setHome(sameCounty ? picked.townView.locate(point, home.town) : null, home?.town);
+  $("townHome").textContent = !home
+    ? ""
+    : sameCounty
+      ? `我的家：${home.town}${home.spot}`
+      : `我的家（${homeName()}）在${picked.county}的${bearing(countyAt(picked.county), home.at).text}。`;
+  if (!picked.town) return;
+
+  const sameTown = sameCounty && home.town === picked.town;
+  if (spotMap && picked.spotView) spotMap.setHome(sameTown ? picked.spotView.locate(point, "") : null);
+  const place = pickedPlace();
+  const isHome = sameTown && home.spot === place.spot;
+  $("spotHome").textContent = !home ? "" : isHome ? "這裡就是我的家。" : `${place.spot || place.town}在我的家（${sameTown ? home.spot || home.town : homeName()}）的${bearing(home.at, place.at).text}。`;
+  $("setHome").textContent = isHome ? "取消我的家" : "設為我的家";
+  $("setHome").setAttribute("aria-pressed", isHome);
+}
+$("setHome").onclick = () => {
+  state.home = $("setHome").getAttribute("aria-pressed") === "true" ? null : pickedPlace();
+  save();
+  showHome();
+};
+
 // 在地圖上標出地點，並把它所在的村里塗色當作大概範圍
 function markSpot() {
   const spot = picked.spots.find(([name]) => name === picked.choice);
@@ -807,6 +866,7 @@ function markSpot() {
   $("spotNote").textContent = village
     ? `${spot[0]}位在${picked.town}${village}。塗色處是${village}的範圍，只表示大概位置，不是${spot[0]}的正式界線。`
     : "點地圖上的小點，或從下方清單選地點，會標出它所在的村里。";
+  showHome();
 }
 // 從地圖或清單選了一個地點
 function chooseSpot(name) {
@@ -832,6 +892,7 @@ async function pickTown(town) {
   picked.town = town;
   picked.spots = [];
   picked.villages = {};
+  picked.spotView = null;
   $("spotNote").textContent = "";
   $("placeTitle").textContent = `${town}：選擇地點`;
   $("placeSearch").value = "";
@@ -872,6 +933,7 @@ $("openMap").onclick = async () => {
       map.show(taiwanView());
     }
     map.select(state.county);
+    showHome();
   } catch {
     // 地圖載入失敗（離線或不支援 3D）時，改用縣市按鈕
     const buttons = Object.keys(TOWNS).map((name) =>

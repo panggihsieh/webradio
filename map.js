@@ -34,6 +34,8 @@ const REGION = Object.fromEntries(
   ].flatMap(([region, names]) => names.split(" ").map((name) => [name, region])),
 );
 
+const HOME_MARK =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500L2 11.500h3V21h5.500v-6h3v6H19v-9.500h3z"/></svg><b>我的家</b>';
 const COS_LAT = 0.916; // 台灣緯度上，經度一度的寬度相對於緯度一度
 const TOWN_COLORS = ["--north", "--central", "--east", "--islands"];
 // 烏坵離金門太遠，移近並放大，只表示位置
@@ -54,6 +56,7 @@ function taiwanView() {
     width: 2.9,
     height: 3.6,
     look: [-0.1, -0.07],
+    locate: (point, county) => project(county, point),
     items: Object.entries(COUNTY_SHAPES).map(([name, polygons]) => ({
       name,
       color: REGION[name],
@@ -106,12 +109,14 @@ function areaView(shapes, spots = [], frame = null) {
     height: (y1 - y0) * scale,
     look: [0, 0],
     crowded: true,
+    locate: (point, town) => fit(place(town, point)),
     items,
     spots: spots.map(([name, lat, lon]) => ({ name, at: fit(place("", [lon, lat])) })),
   };
 }
 
-// 回傳 { show(view) 換地圖, select(name, around) 標出選到的區塊或地點，around 是地點所在的村里 }；點到區塊或地點時呼叫 onPick(名稱)
+// 回傳 { show(view) 換地圖, select(name, around) 標出選到的區塊或地點，around 是地點所在的村里，
+// setHome(at) 標出我的家（畫面座標，由 view.locate 算出；null 表示不在這張圖上） }；點到區塊或地點時呼叫 onPick(名稱)
 async function createMap(container, onPick) {
   const THREE = await import(THREE_SRC);
   const DEPTH = 0.13;
@@ -137,6 +142,13 @@ async function createMap(container, onPick) {
   let areas = [];
   let spots = [];
   let pin = null;
+  let home = null;
+  const homeLabel = document.createElement("span");
+  homeLabel.className = "home-mark";
+  homeLabel.innerHTML = HOME_MARK;
+  homeLabel.hidden = true;
+  const linkMaterial = new THREE.MeshBasicMaterial();
+  const homeLink = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.009), linkMaterial); // 從家連到選到的地點
   let selected = null;
   let around = null;
   let hovered = null;
@@ -226,7 +238,22 @@ async function createMap(container, onPick) {
       const [vx, vy] = toScreen(pin.position.clone());
       if (village) village.label.style.transform = `translate(-50%, 0) translate(${vx}px, ${vy + 8}px)`;
     }
+    if (home) {
+      const own = areas.find((a) => !spots.length && a.name === home.area);
+      const [x, y] = toScreen(new THREE.Vector3(...home.at, DEPTH + (own?.group.position.z || 0)));
+      homeLabel.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
+    }
     if (moving) draw();
+  }
+  function placeHome() {
+    homeLabel.hidden = !home;
+    homeLink.visible = Boolean(home && pin?.visible);
+    if (homeLink.visible) {
+      const [dx, dy] = [pin.position.x - home.at[0], pin.position.y - home.at[1]];
+      homeLink.position.set(home.at[0] + dx / 2, home.at[1] + dy / 2, DEPTH + 0.012);
+      homeLink.rotation.z = Math.atan2(dy, dx);
+      homeLink.scale.x = Math.hypot(dx, dy) || 0.001;
+    }
   }
   function paint() {
     const css = getComputedStyle(document.documentElement);
@@ -234,6 +261,7 @@ async function createMap(container, onPick) {
     lineMaterial.color.set(color("--border"));
     dotMaterial.color.set(color("--ink"));
     pinMaterial.color.set(color("--red"));
+    linkMaterial.color.set(color("--red"));
     for (const a of areas) {
       const on = !spots.length && a.name === selected;
       a.top.color.set(color(on ? "--red" : !spots.length ? a.color : a.name === around ? "--mark" : "--north"));
@@ -317,16 +345,20 @@ async function createMap(container, onPick) {
         pin.userData.label.textContent = name;
       }
     }
+    placeHome();
     paint();
   }
   return {
     show(next) {
       view = next;
-      selected = around = hovered = pin = null;
+      selected = around = hovered = pin = home = null;
       land.traverse((node) => node.geometry?.dispose());
       for (const a of areas) [a.top, a.side].forEach((material) => material.dispose());
       land.clear();
-      labels.replaceChildren();
+      labels.replaceChildren(homeLabel);
+      homeLabel.classList.toggle("icon-only", !view.crowded); // 全台地圖的縣市名稱很密，只放房子圖示
+      land.add(homeLink);
+      placeHome();
       areas = view.items.map(makeArea);
       spots = view.spots || [];
       if (spots.length) {
@@ -355,6 +387,11 @@ async function createMap(container, onPick) {
       resize();
     },
     select,
+    setHome(at, area) {
+      home = at && { at, area };
+      placeHome();
+      draw();
+    },
   };
 }
 
