@@ -1,0 +1,19 @@
+網路收音機 (webradio)
+Copyright (c) 2026-2027 panggihsieh
+https://github.com/panggihsieh/webradio
+
+本專案採用創用 CC「姓名標示-非商業性-相同方式分享 4.0 國際」授權條款。
+This work is licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International License.
+
+SPDX-License-Identifier: CC-BY-NC-SA-4.0
+
+摘要 / Summary   https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant
+完整條款 / Legal code   https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+第三方資料與程式不適用上述授權，各依其原授權：
+- 地點資料 data/places/ © OpenStreetMap contributors，ODbL 1.0  https://www.openstreetmap.org/copyright
+- 行政區界線 data/towns.js、data/map.js 取自 taiwan-atlas（內政部開放資料）  https://github.com/dkaoster/taiwan-atlas
+- three.js、hls.js 由 jsDelivr 載入，分別為 MIT、Apache-2.0
+- 天氣資料由 Open-Meteo 提供，CC BY 4.0  https://open-meteo.com/
+- 電台內容與名稱屬各電台所有

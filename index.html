@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0.4.0">
+<link rel="stylesheet" href="style.css?v=0.5.0">
 </head>
 <body>
 <main class="board">
@@ -18,7 +18,7 @@
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
-    <p class="version">v0.4.0<br>網路收音機</p>
+    <p class="version">v0.5.0<br>網路收音機</p>
   </header>
 
   <section class="now" aria-label="現在時間">
@@ -85,6 +85,10 @@
     </div>
     <div id="forecast" class="forecast" aria-live="polite"></div>
   </section>
+
+  <footer class="foot">
+    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
+  </footer>
 </main>
 
 <dialog id="stationsDialog" aria-labelledby="stationsTitle">
@@ -150,14 +154,14 @@
   <div class="form">
     <div id="alarmCards" class="alarm-cards"></div>
     <details>
-      <summary>調整時間</summary>
-      <div id="alarmTimes" class="alarm-cards"></div>
+      <summary>調整時間、提醒文字與聲音</summary>
+      <div id="alarmForms" class="alarm-forms"></div>
     </details>
     <label>整點報時<select id="chime"><option value="0">關</option><option value="1">7–22 時</option><option value="2">全天</option></select></label>
     <label>鬧鐘音量 <span id="alarmVolumeText"></span><input id="alarmVolume" type="range" min="10" max="100" step="5"></label>
     <label class="check"><input id="keepAwake" type="checkbox">鬧鐘開啟時，保持螢幕不關閉</label>
     <button id="tryAlarm" class="box" type="button">試聽鳥叫</button>
-    <p class="note">每天響一分鐘，聲音由小漸大，響完電台會繼續播放。這個網頁必須開著，裝置也不能休眠，鬧鐘才會響。重新開啟網頁後，請先在畫面上點一下，瀏覽器才允許發出聲音。</p>
+    <p class="note">每天響一分鐘，響完電台會繼續播放。語音由裝置內建的中文語音唸出，沒有中文語音時改用鳥叫。這個網頁必須開著，裝置也不能休眠，鬧鐘才會響。重新開啟網頁後，請先在畫面上點一下，瀏覽器才允許發出聲音。</p>
   </div>
 </dialog>
 
@@ -175,8 +179,9 @@
 <dialog id="ringDialog" class="ring" aria-labelledby="ringTime">
   <div id="ringIcon"></div>
   <p id="ringTime"></p>
+  <p id="ringText"></p>
   <p id="ringNote" hidden>瀏覽器擋下了聲音，請先在畫面上點一下，下次鬧鐘才會有聲音。</p>
-  <button class="box solid" type="button" data-close>停止響鈴</button>
+  <button id="ringStop" class="box solid" type="button">停止響鈴</button>
 </dialog>
 
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
@@ -187,10 +192,10 @@
   </div>
 </dialog>
 
-<script src="data/towns.js?v=0.4.0"></script>
-<script src="data/map.js?v=0.4.0"></script>
-<script src="data/stations.js?v=0.4.0"></script>
-<script src="map.js?v=0.4.0"></script>
-<script src="app.js?v=0.4.0"></script>
+<script src="data/towns.js?v=0.5.0"></script>
+<script src="data/map.js?v=0.5.0"></script>
+<script src="data/stations.js?v=0.5.0"></script>
+<script src="map.js?v=0.5.0"></script>
+<script src="app.js?v=0.5.0"></script>
 </body>
 </html>
