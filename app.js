@@ -27,6 +27,14 @@ const state = {
   station: null, // 目前電台的網址
   custom: [], // [{ name, url }]
   events: [], // [{ id, date: "YYYY-MM-DD", time: "HH:MM" | "", text }]
+  alarms: [
+    { time: "06:30", on: false },
+    { time: "07:00", on: false },
+    { time: "22:00", on: false },
+  ],
+  alarmVolume: 70,
+  chime: "0", // 整點報時：0 關、1 只在 7–22 時、2 全天
+  keepAwake: true,
   forecast: null, // { place, at, daily }
 };
 try {
@@ -95,10 +103,12 @@ let shownMinute = "";
 let shownDay = "";
 function tick(force) {
   const now = new Date();
+  checkAlarms(now);
   const minute = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const day = dateKey(now);
   if (force || minute !== shownMinute) {
     shownMinute = minute;
+    renderAlarmButton();
     const hour = state.hours === "12" ? now.getHours() % 12 || 12 : now.getHours();
     [...(pad(hour) + pad(now.getMinutes()))].forEach((c, i) => digits[i].replaceChildren(el("span", { textContent: c })));
     $("clock").dateTime = minute;
@@ -177,6 +187,7 @@ const MAX_RETRY = 3;
 
 const audio = new Audio();
 let hls = null;
+let ringing = false;
 let session = 0; // 每次播放或停止就加一，舊連線的事件因此失效
 let status = "stopped"; // stopped | loading | playing | error
 let retries = 0;
@@ -322,7 +333,7 @@ if ("mediaSession" in navigator) {
 
 function renderVolume() {
   audio.volume = state.volume / 100;
-  audio.muted = state.muted;
+  audio.muted = state.muted || ringing; // 鬧鐘響時電台先靜音，響完接著播
   $("volume").value = state.volume;
   $("volume").style.setProperty("--v", `${state.volume}%`);
   $("volText").textContent = `${state.volume}%`;
@@ -666,6 +677,185 @@ $("eventForm").onsubmit = (e) => {
   renderCalendar();
 };
 
+/* ---------- 鬧鐘 ---------- */
+
+const BELL_ICON = '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4M12 5V3"/></g>';
+const bell = new Audio();
+bell.preload = "auto";
+let bellReady = false; // 瀏覽器要使用者點過畫面，才允許之後自動出聲
+let checkedMinute = 0;
+let wakeLock = null;
+
+const alarmsWanted = () => state.chime !== "0" || state.alarms.some((a) => a.on);
+
+function playBell(file) {
+  bell.src = `sounds/${file}.mp3`;
+  bell.volume = state.alarmVolume / 100;
+  bell.muted = false;
+  ringing = true;
+  renderVolume();
+  return bell.play();
+}
+function stopBell() {
+  bell.pause();
+  ringing = false;
+  renderVolume();
+  $("tryAlarm").textContent = "試聽鳥叫";
+}
+bell.onended = () => {
+  stopBell();
+  $("ringDialog").close();
+};
+bell.onerror = () => ringing && stopBell();
+
+function ring(time) {
+  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  $("ringTime").textContent = time;
+  $("ringNote").hidden = true;
+  $("ringDialog").showModal();
+  playBell("birds").catch((error) => {
+    if (error.name === "AbortError") return;
+    stopBell();
+    $("ringNote").hidden = false;
+  });
+}
+// 背景分頁的計時器可能慢一兩分鐘，所以把中間略過的分鐘也補查
+function checkAlarms(now) {
+  const minute = Math.floor(now / 60000);
+  if (minute === checkedMinute) return;
+  const from = checkedMinute && minute - checkedMinute <= 3 && minute > checkedMinute ? checkedMinute + 1 : minute;
+  const first = !checkedMinute;
+  checkedMinute = minute;
+  if (first || ringing) return; // 剛打開網頁的那一分鐘不響
+  for (let m = from; m <= minute; m++) {
+    const at = new Date(m * 60000);
+    const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+    if (state.alarms.some((a) => a.on && a.time === time)) return ring(time);
+    const chime = state.chime === "2" || (state.chime === "1" && at.getHours() >= 7 && at.getHours() <= 22);
+    if (chime && at.getMinutes() === 0) return void playBell("birds-short").catch(stopBell);
+  }
+}
+
+// 趁使用者點畫面時先無聲播放一次，之後鬧鐘才能自動出聲
+function prepareBell() {
+  if (bellReady || ringing || !alarmsWanted()) return;
+  bellReady = true;
+  bell.src = "sounds/birds.mp3";
+  bell.muted = true;
+  bell
+    .play()
+    .then(() => {
+      if (!ringing) bell.pause();
+    })
+    .catch(() => {
+      if (!ringing) bellReady = false;
+    })
+    .finally(renderAlarmButton);
+}
+document.addEventListener("click", prepareBell);
+
+async function updateWakeLock() {
+  const wanted = state.keepAwake && alarmsWanted() && !document.hidden;
+  if (!wanted) {
+    wakeLock?.release();
+    wakeLock = null;
+  } else if (!wakeLock || wakeLock.released) {
+    wakeLock = (await navigator.wakeLock?.request("screen").catch(() => null)) || null;
+  }
+}
+
+function renderAlarmButton() {
+  const times = state.alarms.filter((a) => a.on).map((a) => a.time);
+  const now = new Date();
+  const current = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  times.sort();
+  const next = times.find((t) => t > current) || times[0];
+  const text = !alarmsWanted() ? "" : !bellReady ? "點一下" : next || "整點";
+  $("openAlarms").replaceChildren(svg(BELL_ICON), el("span", { textContent: text }));
+  $("openAlarms").classList.toggle("on", alarmsWanted());
+  $("openAlarms").setAttribute("aria-label", next ? `鬧鐘，下一次 ${next}` : "鬧鐘");
+}
+function alarmsChanged() {
+  save();
+  renderAlarmButton();
+  updateWakeLock();
+}
+const ALARM_ICONS = {
+  sunrise: '<path d="M3 18h18M6.500 18a5.500 5.500 0 0 1 11 0M12 4v5M9.500 6.500L12 4l2.500 2.500M4 11.500l1.700 1.200M20 11.500l-1.700 1.200"/>',
+  sun: ICONS.sun,
+  moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
+};
+function alarmIcon(time) {
+  const hour = Number(time.slice(0, 2));
+  const name = hour >= 4 && hour < 7 ? "sunrise" : hour >= 7 && hour < 18 ? "sun" : "moon";
+  return svg(stroke(ALARM_ICONS[name]));
+}
+function renderAlarms() {
+  $("alarmCards").replaceChildren(
+    ...state.alarms.map((alarm, i) =>
+      el(
+        "button",
+        {
+          type: "button",
+          className: "alarm-card",
+          "aria-pressed": alarm.on,
+          onclick: () => {
+            alarm.on = !alarm.on;
+            alarmsChanged();
+            renderAlarms();
+            $("alarmCards").children[i].focus();
+          },
+        },
+        alarmIcon(alarm.time),
+        el("strong", { textContent: alarm.time }),
+        el("small", { textContent: alarm.on ? "已開" : "已關" }),
+      ),
+    ),
+  );
+  $("alarmTimes").replaceChildren(
+    ...state.alarms.map((alarm, i) => {
+      const time = el("input", { type: "time", value: alarm.time, "aria-label": `第 ${i + 1} 組鬧鐘時間` });
+      time.onblur = () => {
+        if (!time.value || time.value === alarm.time) return void (time.value = alarm.time);
+        alarm.time = time.value;
+        alarmsChanged();
+        renderAlarms();
+      };
+      return time;
+    }),
+  );
+  $("chime").value = state.chime;
+  $("alarmVolume").value = state.alarmVolume;
+  $("alarmVolumeText").textContent = `${state.alarmVolume}%`;
+  $("keepAwake").checked = state.keepAwake;
+}
+$("openAlarms").onclick = () => {
+  renderAlarms();
+  $("alarmsDialog").showModal();
+};
+$("chime").onchange = (e) => {
+  state.chime = e.target.value;
+  alarmsChanged();
+  prepareBell();
+};
+$("alarmVolume").oninput = (e) => {
+  state.alarmVolume = Number(e.target.value);
+  $("alarmVolumeText").textContent = `${state.alarmVolume}%`;
+  bell.volume = state.alarmVolume / 100;
+  save();
+};
+$("keepAwake").onchange = (e) => {
+  state.keepAwake = e.target.checked;
+  alarmsChanged();
+};
+$("tryAlarm").onclick = () => {
+  if (ringing) return stopBell();
+  $("tryAlarm").textContent = "停止試聽";
+  playBell("birds-short").catch(stopBell);
+};
+$("alarmsDialog").onclose = () => ringing && !$("ringDialog").open && stopBell();
+$("ringDialog").onclose = () => ringing && stopBell();
+
 /* ---------- 設定 ---------- */
 
 const stroke = (paths) => `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
@@ -694,6 +884,7 @@ function applyTheme() {
   for (const button of $("themes").children) button.setAttribute("aria-pressed", button.dataset.id === state.theme);
 }
 $("openTheme").append(svg(PALETTE_ICON));
+$("ringIcon").append(svg(BELL_ICON));
 $("themes").append(
   ...THEMES.map(([id, name, color, background, paths]) => {
     const tile = el("span", {}, svg(paths));
@@ -737,10 +928,13 @@ renderTitle();
 renderVolume();
 renderRadio();
 renderPlace();
+renderAlarmButton();
+updateWakeLock();
 tick(true);
 setInterval(() => tick(), 1000);
 setInterval(() => loadForecast(), 30 * 60000);
 document.addEventListener("visibilitychange", () => {
+  updateWakeLock();
   if (!document.hidden) {
     tick();
     loadForecast();
