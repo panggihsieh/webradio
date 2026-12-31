@@ -107,7 +107,8 @@ function candidate(s) {
   if (!url || !name || !/^(MP3|AAC\+?)$/.test(s.codec)) return null;
   const hls = Boolean(s.hls) || /\.m3u8($|\?)/i.test(url);
   const code = s.countrycode?.toUpperCase();
-  return { name: name.slice(0, 48), area: /^[A-Z]{2}$/.test(code) ? country.of(code) : "國際", url, ...(hls && { hls }) };
+  const known = /^[A-Z]{2}$/.test(code);
+  return { name: name.slice(0, 48), area: known ? country.of(code) : "國際", ...(known && { cc: code }), url, ...(hls && { hls }) };
 }
 
 const seen = new Set();

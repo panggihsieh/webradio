@@ -325,3 +325,179 @@ async function createMap(container, onPick) {
     select,
   };
 }
+
+// 選台用的地球儀。show(countries) 放上各國 [{ code, name, count, at: [緯度, 經度] }]，select(code) 轉到那一國
+async function createGlobe(container, onPick) {
+  const [THREE, outlines] = await Promise.all([
+    import(THREE_SRC),
+    fetch("data/world.json").then((response) => (response.ok ? response.json() : Promise.reject(new Error("world")))),
+  ]);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const canvas = renderer.domElement;
+  const labels = document.createElement("div");
+  labels.className = "map-labels";
+  const zoomBar = document.createElement("div");
+  zoomBar.className = "map-zoom";
+  container.replaceChildren(canvas, labels, zoomBar);
+
+  const RAD = Math.PI / 180;
+  const FAR = 4.1;
+  const NEAR = 2;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+  const globe = new THREE.Group();
+  scene.add(globe, new THREE.AmbientLight(0xffffff, 1.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(-3, 3, 4);
+  scene.add(sun);
+  const onSphere = ([lat, lon], r) =>
+    new THREE.Vector3(Math.cos(lat * RAD) * Math.sin(lon * RAD) * r, Math.sin(lat * RAD) * r, Math.cos(lat * RAD) * Math.cos(lon * RAD) * r);
+
+  const sea = new THREE.MeshLambertMaterial();
+  globe.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), sea));
+  const segments = [];
+  for (const line of outlines) {
+    for (let i = 1; i < line.length; i++) for (const [lon, lat] of [line[i - 1], line[i]]) segments.push(onSphere([lat, lon], 1.003));
+  }
+  const lineMaterial = new THREE.LineBasicMaterial();
+  globe.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segments), lineMaterial));
+  const dotShape = new THREE.SphereGeometry(0.02, 14, 10);
+  const dotMaterial = new THREE.MeshBasicMaterial();
+
+  let countries = [];
+  let selected = null;
+  let distance = FAR;
+  let frame = 0;
+  const now = { x: 0.4, y: -2.1 }; // 一開始面向台灣
+  let goal = null;
+  const draw = () => {
+    frame ||= requestAnimationFrame(render);
+  };
+  function render() {
+    frame = 0;
+    if (goal) {
+      const gapX = goal.x - now.x;
+      const gapY = goal.y - now.y;
+      const done = Math.abs(gapX) + Math.abs(gapY) < 0.004;
+      now.x = done ? goal.x : now.x + gapX * 0.16;
+      now.y = done ? goal.y : now.y + gapY * 0.16;
+      if (done) goal = null;
+      else draw();
+    }
+    globe.rotation.set(now.x, now.y, 0);
+    camera.position.z = distance;
+    for (const c of countries) c.dot.scale.setScalar((c.code === selected ? 1.7 : 1) * ((distance - 1) / (FAR - 1)));
+    renderer.render(scene, camera);
+
+    const { clientWidth: w, clientHeight: h } = container;
+    const used = [];
+    const order = [...countries].sort((a, b) => (b.code === selected) - (a.code === selected) || b.count - a.count);
+    for (const c of order) {
+      const world = c.dot.position.clone().applyMatrix4(globe.matrixWorld);
+      c.front = world.z > 1 / distance + 0.04; // 背面的不顯示
+      const p = world.project(camera);
+      c.x = ((p.x + 1) / 2) * w;
+      c.y = ((1 - p.y) / 2) * h;
+      const y = c.y - 20;
+      const half = c.label.offsetWidth / 2;
+      const clash = !c.front || used.some((u) => Math.abs(u.x - c.x) < u.half + half && Math.abs(u.y - y) < 24);
+      c.label.style.visibility = clash ? "hidden" : "";
+      c.label.style.transform = `translate(-50%, -50%) translate(${c.x}px, ${y}px)`;
+      if (!clash) used.push({ x: c.x, y, half });
+    }
+  }
+  function zoom(factor) {
+    distance = Math.max(NEAR, Math.min(FAR, distance * factor));
+    draw();
+  }
+  for (const [text, name, factor] of [["＋", "放大", 0.8], ["－", "縮小", 1.25]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.setAttribute("aria-label", name);
+    button.onclick = () => zoom(factor);
+    zoomBar.append(button);
+  }
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = container;
+    if (!w || !h) return;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    // 直立的窄畫面改以寬度為準，整顆球才放得進去
+    camera.fov = w < h ? (2 * Math.atan(Math.tan(15 * RAD) / camera.aspect)) / RAD : 30;
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  new ResizeObserver(resize).observe(container);
+
+  let drag = null;
+  canvas.onpointerdown = (e) => {
+    goal = null;
+    drag = { x: e.clientX, y: e.clientY, tx: now.x, ty: now.y, moved: false };
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove = (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    drag.moved ||= Math.hypot(dx, dy) > 6;
+    if (!drag.moved) return;
+    const speed = (0.006 * (distance - 1)) / (FAR - 1);
+    now.y = drag.ty + dx * speed;
+    now.x = Math.max(-1.4, Math.min(1.4, drag.tx + dy * speed));
+    draw();
+  };
+  canvas.onpointerup = (e) => {
+    const tapped = drag && !drag.moved;
+    drag = null;
+    if (!tapped) return;
+    const box = canvas.getBoundingClientRect();
+    const gap = (c) => Math.hypot(c.x - (e.clientX - box.left), c.y - (e.clientY - box.top));
+    const near = countries.filter((c) => c.front && gap(c) < 30).sort((a, b) => gap(a) - gap(b))[0];
+    if (near) onPick(near.code);
+  };
+  canvas.onpointercancel = () => (drag = null);
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    zoom(e.deltaY > 0 ? 1.1 : 0.9);
+  }, { passive: false });
+
+  function paint() {
+    const css = getComputedStyle(document.documentElement);
+    const color = (name) => css.getPropertyValue(name).trim();
+    sea.color.set(color("--north"));
+    lineMaterial.color.set(color("--border"));
+    dotMaterial.color.set(color("--red"));
+    for (const c of countries) c.label.classList.toggle("on", c.code === selected);
+    draw();
+  }
+  resize();
+  return {
+    show(list) {
+      for (const c of countries) globe.remove(c.dot);
+      labels.replaceChildren();
+      countries = list.map((c) => {
+        const dot = new THREE.Mesh(dotShape, dotMaterial);
+        dot.position.copy(onSphere(c.at, 1.01));
+        globe.add(dot);
+        const label = document.createElement("button");
+        label.type = "button";
+        label.textContent = `${c.name} ${c.count}`;
+        label.onclick = () => onPick(c.code);
+        labels.append(label);
+        return { ...c, dot, label };
+      });
+      paint();
+    },
+    select(code) {
+      selected = code;
+      const c = countries.find((item) => item.code === code);
+      if (c) {
+        const y = -c.at[1] * RAD;
+        goal = { x: c.at[0] * RAD, y: y + Math.round((now.y - y) / (2 * Math.PI)) * 2 * Math.PI }; // 走近的那一邊
+      }
+      paint();
+    },
+  };
+}

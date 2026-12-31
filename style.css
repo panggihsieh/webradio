@@ -420,6 +420,13 @@ dialog input, dialog select {
 #mapDialog { width: min(760px, calc(100vw - 24px)); }
 .map { position: relative; height: min(720px, calc(100dvh - 180px)); overflow: hidden; }
 .small-map { height: min(400px, 46dvh); margin-bottom: 12px; }
+.globe { height: min(440px, 52dvh); margin-top: 12px; }
+.map-zoom { position: absolute; right: 0; bottom: 0; display: grid; gap: 6px; }
+.map-zoom button { width: 44px; height: 44px; border: 1.5px solid var(--accent); border-radius: 7px; background: var(--bg); font-size: 22px; }
+.countries { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.countries .box { min-height: 44px; padding: 4px 12px; font-size: 16px; }
+.countries [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.group-card svg { width: 34px; height: 34px; margin: auto; }
 .map canvas { display: block; touch-action: none; cursor: grab; }
 .map-labels button {
   position: absolute;

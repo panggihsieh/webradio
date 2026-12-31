@@ -224,7 +224,7 @@ function allStations() {
   return [...byUrl.values()];
 }
 const currentStation = () => allStations().find((s) => s.url === state.station) || STATIONS[0];
-const stationData = ({ name, url, area, group, hls }) => ({ name, url, area, group, ...(hls && { hls }) });
+const stationData = ({ name, url, area, group, cc, hls }) => ({ name, url, area, group, ...(cc && { cc }), ...(hls && { hls }) });
 function selectStation(url) {
   state.station = url;
   state.current = stationData(currentStation());
@@ -404,6 +404,51 @@ $("bars").append(
 
 const STAR_PATH = '<path d="M12 3.200l2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 17l-5.400 2.900 1.100-6.100L3.200 9.600l6.100-.8z"';
 const MINE_GROUP = "收藏與常聽";
+const GLOBE_GROUP = "地球儀選台";
+const GLOBE_ICON = stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.800 6 3.800 9s-.8 6-3.800 9c-3-3-3.800-6-3.800-9S9 6 12 3z"/>');
+// 內建電台的國家：地區開頭不是外國名稱的都是台灣電台
+const AREA_CODES = { 英國: "GB", 德國: "DE", 瑞士: "CH", 法國: "FR", 荷蘭: "NL", 日本: "JP", 美國: "US" };
+const countryOf = (s) => {
+  if (s.cc || s.custom || s.group === TOP_GROUP || s.group === "我的電台") return s.cc;
+  return Object.entries(AREA_CODES).find(([name]) => s.area.startsWith(name))?.[1] || "TW";
+};
+const countryName = new Intl.DisplayNames(["zh-Hant-TW"], { type: "region" });
+let globe = null;
+let globeCountry = "";
+function stationCountries() {
+  const counts = {};
+  for (const s of allStations()) {
+    const code = countryOf(s);
+    if (COUNTRY_AT[code]) counts[code] = (counts[code] || 0) + 1;
+  }
+  return Object.entries(counts)
+    .map(([code, count]) => ({ code, count, name: countryName.of(code), at: COUNTRY_AT[code] }))
+    .sort((a, b) => b.count - a.count);
+}
+function pickCountry(code) {
+  globeCountry = code;
+  globe?.select(code);
+  renderStations();
+}
+function renderCountries() {
+  $("countries").replaceChildren(
+    ...stationCountries().map((c) =>
+      el("button", { type: "button", className: "box", "aria-pressed": c.code === globeCountry, textContent: `${c.name} ${c.count}`, onclick: () => pickCountry(c.code) }),
+    ),
+  );
+}
+async function openGlobe() {
+  globeCountry = countryOf(currentStation()) || "TW";
+  showGroup(GLOBE_GROUP);
+  $("globe").hidden = false;
+  try {
+    globe ??= await createGlobe($("globe"), pickCountry);
+    globe.show(stationCountries());
+    globe.select(globeCountry);
+  } catch {
+    $("globe").hidden = true; // 不支援 3D 或離線時，用下方的國家按鈕選
+  }
+}
 const listens = (s) => state.plays[s.url] || 0;
 // 加星的排最前面，其餘依自己的收聽次數；熱門 50 除了加星之外維持點播數排序
 const byHabit = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]) || listens(b) - listens(a));
@@ -468,19 +513,27 @@ function renderStations() {
   const query = $("stationSearch").value.trim().toLowerCase();
   const current = currentStation().url;
   const groups = stationGroups();
-  if (!groups[openGroup]) openGroup = "";
+  if (!groups[openGroup] && openGroup !== GLOBE_GROUP) openGroup = "";
+  const onGlobe = openGroup === GLOBE_GROUP && !query;
+  $("globeBox").hidden = !onGlobe;
+  if (onGlobe) renderCountries();
   $("backToGroups").hidden = !openGroup || Boolean(query);
   $("addStation").hidden = Boolean(openGroup || query);
   $("stationsTitle").textContent = query ? "搜尋結果" : openGroup || "選台";
 
   if (!openGroup && !query) {
     $("stationList").className = "group-cards";
-    $("stationList").replaceChildren(...Object.entries(groups).map(([group, list]) => groupCard(group, list, current)));
+    $("stationList").replaceChildren(
+      ...Object.entries(groups).map(([group, list]) => groupCard(group, list, current)),
+      el("button", { type: "button", className: "group-card", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
+    );
     return;
   }
   const found = query
     ? byHabit(allStations()).filter((s) => `${s.name} ${s.group} ${s.area}`.toLowerCase().includes(query))
-    : groups[openGroup];
+    : onGlobe
+      ? byHabit(allStations().filter((s) => countryOf(s) === globeCountry))
+      : groups[openGroup];
   $("stationList").className = "station-cards";
   $("stationList").replaceChildren(
     ...(found.length ? found.map((s) => stationCard(s, current)) : [el("p", { className: "empty", textContent: "找不到符合的電台。" })]),
