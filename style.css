@@ -490,16 +490,43 @@ dialog input, dialog select {
 .error:empty { display: none; }
 .note { font-size: 16px; }
 summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
-.dlg-head h2, .station-list h3, #eventList h3 { color: var(--accent); }
-.station-list h3, #eventList h3 { margin: 18px 0 4px; font-size: 18px; }
+.dlg-head h2, #eventList h3 { color: var(--accent); }
+#eventList h3 { margin: 18px 0 4px; font-size: 18px; }
 .row { display: flex; align-items: stretch; border-top: 1px solid var(--accent); }
 .row > :first-child { flex: 1; min-width: 0; padding: 11px 8px; text-align: left; overflow-wrap: anywhere; }
 .row small { display: block; font-size: 15px; }
 .row .del { padding: 0 12px; text-decoration: underline; white-space: nowrap; }
-button.pick:hover { background: var(--hover); }
-.pick[aria-current="true"], .pick[aria-current="true"]:hover { background: var(--accent); color: var(--accent-ink); }
+
+/* 選台：分類大字卡、電台小字卡 */
+#backToGroups { margin-top: 14px; }
+.group-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 14px; }
+.group-card {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  min-height: 118px;
+  padding: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  background: var(--hover);
+  font-size: 25px;
+  font-weight: 700;
+}
+.group-card small { font-size: 16px; font-weight: 400; }
+.station-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; margin-top: 14px; }
+.station-cards .empty { grid-column: 1 / -1; }
+.station-card { display: flex; flex-direction: column; border: 1.5px solid var(--accent); border-radius: 9px; overflow: hidden; }
+.pick { flex: 1; min-height: 76px; padding: 10px 8px; font-size: 17px; overflow-wrap: anywhere; }
+.pick small { display: block; margin-top: 3px; font-size: 14px; }
+.station-card .del { min-height: 40px; border-top: 1px solid var(--accent); font-size: 15px; text-decoration: underline; }
+.group-card:hover { text-decoration: underline; }
+.pick:hover, .station-card .del:hover { background: var(--hover); }
+:is(.pick, .group-card)[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
+:is(.pick, .group-card):focus-visible, .station-card .del:focus-visible { outline-offset: -4px; }
 .empty { padding: 14px 0; }
 
 @media (max-width: 480px) {
+  .group-cards { grid-template-columns: 1fr 1fr; }
+  .group-card { min-height: 104px; padding: 10px; font-size: 20px; }
   .map-labels button { padding: 1px 2px; font-size: 12px; }
 }

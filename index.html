@@ -85,6 +85,9 @@
 
 <dialog id="stationsDialog" aria-labelledby="stationsTitle">
   <div class="dlg-head"><h2 id="stationsTitle">選台</h2><button class="box" type="button" data-close>關閉</button></div>
+  <input id="stationSearch" type="search" placeholder="搜尋電台名稱或地區" aria-label="搜尋電台">
+  <button id="backToGroups" class="box" type="button" hidden>‹ 全部分類</button>
+  <div id="stationList"></div>
   <details id="addStation">
     <summary>＋ 輸入網址新增電台</summary>
     <form id="stationForm" class="form" novalidate>
@@ -94,8 +97,6 @@
       <button class="box solid" type="submit">新增並播放</button>
     </form>
   </details>
-  <input id="stationSearch" type="search" placeholder="搜尋電台名稱或地區" aria-label="搜尋電台">
-  <div id="stationList" class="station-list"></div>
 </dialog>
 
 <dialog id="mapDialog" aria-labelledby="mapTitle">

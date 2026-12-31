@@ -357,38 +357,69 @@ $("bars").append(
 
 /* ---------- 選台 ---------- */
 
+// 第一層是分類的大字卡，點進去才是電台的小字卡；搜尋時直接列出所有符合的電台
+let openGroup = "";
+function groupCard(group, stations, current) {
+  const card = el(
+    "button",
+    { type: "button", className: "group-card", onclick: () => showGroup(group) },
+    group,
+    el("small", { textContent: `${stations.length} 台` }),
+  );
+  if (stations.some((s) => s.url === current)) card.setAttribute("aria-current", "true");
+  return card;
+}
+function stationCard(s, current) {
+  const pick = el(
+    "button",
+    {
+      type: "button",
+      className: "pick",
+      onclick: () => {
+        $("stationsDialog").close();
+        start(s.url);
+      },
+    },
+    s.name,
+    el("small", { textContent: s.custom ? new URL(s.url).hostname : s.area }),
+  );
+  if (s.url === current) pick.setAttribute("aria-current", "true");
+  const card = el("div", { className: "station-card" }, pick);
+  if (s.custom) {
+    card.append(el("button", { type: "button", className: "del", textContent: "刪除", "aria-label": `刪除 ${s.name}`, onclick: () => removeStation(s) }));
+  }
+  return card;
+}
 function renderStations() {
   const query = $("stationSearch").value.trim().toLowerCase();
-  const found = allStations().filter((s) => `${s.name} ${s.group} ${s.area}`.toLowerCase().includes(query));
   const current = currentStation().url;
-  const nodes = [];
-  let group = "";
-  for (const s of found) {
-    if (s.group !== group) {
-      group = s.group;
-      nodes.push(el("h3", { textContent: group }));
-    }
-    const pick = el(
-      "button",
-      {
-        type: "button",
-        className: "pick",
-        onclick: () => {
-          $("stationsDialog").close();
-          start(s.url);
-        },
-        "aria-current": s.url === current,
-      },
-      s.name,
-      el("small", { textContent: s.custom ? s.url : s.area }),
-    );
-    const row = el("div", { className: "row" }, pick);
-    if (s.custom) row.append(el("button", { type: "button", className: "del", textContent: "刪除", onclick: () => removeStation(s) }));
-    nodes.push(row);
+  const groups = {};
+  for (const s of allStations()) (groups[s.group] ??= []).push(s);
+  if (!groups[openGroup]) openGroup = "";
+  $("backToGroups").hidden = !openGroup || Boolean(query);
+  $("addStation").hidden = Boolean(openGroup || query);
+  $("stationsTitle").textContent = query ? "搜尋結果" : openGroup || "選台";
+
+  if (!openGroup && !query) {
+    $("stationList").className = "group-cards";
+    $("stationList").replaceChildren(...Object.entries(groups).map(([group, list]) => groupCard(group, list, current)));
+    return;
   }
-  if (!nodes.length) nodes.push(el("p", { className: "empty", textContent: "找不到符合的電台。" }));
-  $("stationList").replaceChildren(...nodes);
+  const found = query
+    ? allStations().filter((s) => `${s.name} ${s.group} ${s.area}`.toLowerCase().includes(query))
+    : groups[openGroup];
+  $("stationList").className = "station-cards";
+  $("stationList").replaceChildren(
+    ...(found.length ? found.map((s) => stationCard(s, current)) : [el("p", { className: "empty", textContent: "找不到符合的電台。" })]),
+  );
 }
+function showGroup(group) {
+  openGroup = group;
+  renderStations();
+  $("stationsDialog").scrollTop = 0;
+  (group ? $("backToGroups") : $("stationList").firstChild).focus();
+}
+$("backToGroups").onclick = () => showGroup("");
 function removeStation(station) {
   if (!confirm(`要刪除「${station.name}」嗎？`)) return;
   if (currentStation().url === station.url) {
@@ -431,11 +462,11 @@ $("stationForm").onsubmit = (e) => {
 };
 $("stationSearch").oninput = renderStations;
 $("openStations").onclick = () => {
+  openGroup = "";
   $("stationSearch").value = "";
   $("stationError").textContent = "";
   renderStations();
   $("stationsDialog").showModal();
-  document.querySelector('.pick[aria-current="true"]')?.scrollIntoView({ block: "center" });
 };
 
 /* ---------- 天氣 ---------- */
