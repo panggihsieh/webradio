@@ -29,12 +29,15 @@ const state = {
   hours: "24",
   theme: "mono",
   county: "嘉義縣",
-  town: "梅山鄉",
-  spot: null, // 鄉鎮內的地點 [名稱, 緯度, 經度]；null 表示整個鄉鎮
+  town: "竹崎鄉",
+  spot: ["奮起湖", 23.504, 120.695], // 鄉鎮內的地點 [名稱, 緯度, 經度]；null 表示整個鄉鎮
   volume: 55,
   muted: false,
   station: null, // 目前電台的網址
+  current: null, // 目前電台的完整資料，熱門名單換掉它時還能繼續聽
   custom: [], // [{ name, url }]
+  stars: {}, // 收藏：{ 網址: 電台資料 }
+  plays: {}, // 收聽次數：{ 網址: 次數 }
   events: [], // [{ id, date: "YYYY-MM-DD", time: "HH:MM" | "", text }]
   // text 是提醒文字；sound 是 birds 鳥叫、insects 蟲鳴、voice 語音唸出、silent 靜音只顯示文字
   alarms: [
@@ -50,7 +53,9 @@ const state = {
   forecast: null, // { place, at, daily }
 };
 try {
-  Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY)) || {});
+  const stored = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
+  if (stored.town && !("spot" in stored)) stored.spot = null; // 舊版沒有地點這一層
+  Object.assign(state, stored);
 } catch {
   // 儲存內容毀損或瀏覽器停用儲存時，使用預設值
 }
@@ -205,13 +210,26 @@ let silentRing = false; // 靜音鬧鐘不打斷電台
 let session = 0; // 每次播放或停止就加一，舊連線的事件因此失效
 let status = "stopped"; // stopped | loading | playing | error
 let retries = 0;
+let countPlay = false; // 真的播出聲音才算一次收聽
 let timer = 0;
 
-const allStations = () => [
-  ...state.custom.map((s) => ({ ...s, group: "我的電台", area: "自行新增", custom: true })),
-  ...STATIONS,
-];
+const TOP_GROUP = "世界熱門 50";
+let top50 = { updated: "", stations: [] }; // 每天由 GitHub Actions 更新
+const customStations = () => state.custom.map((s) => ({ ...s, group: "我的電台", area: "自行新增", custom: true }));
+// 所有不重複的電台；收藏或正在聽的電台就算掉出熱門名單也保留
+function allStations() {
+  const kept = [...Object.values(state.stars), state.current].filter(Boolean);
+  const byUrl = new Map();
+  for (const s of [...customStations(), ...STATIONS, ...top50.stations, ...kept]) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
+  return [...byUrl.values()];
+}
 const currentStation = () => allStations().find((s) => s.url === state.station) || STATIONS[0];
+const stationData = ({ name, url, area, group, hls }) => ({ name, url, area, group, ...(hls && { hls }) });
+function selectStation(url) {
+  state.station = url;
+  state.current = stationData(currentStation());
+  save();
+}
 
 function renderRadio() {
   const s = currentStation();
@@ -264,13 +282,18 @@ function stop() {
 async function connect() {
   disconnect();
   const id = session;
-  const { url } = currentStation();
+  const { url, hls: isHls } = currentStation();
   setStatus("loading");
   timer = setTimeout(() => fail(id), CONNECT_TIMEOUT);
   audio.onplaying = () => {
     if (id !== session) return;
     clearTimeout(timer);
     retries = 0;
+    if (countPlay) {
+      countPlay = false;
+      state.plays[url] = (state.plays[url] || 0) + 1;
+      save();
+    }
     setStatus("playing");
   };
   audio.onwaiting = () => {
@@ -281,7 +304,7 @@ async function connect() {
   };
   audio.onerror = audio.onended = () => fail(id);
   try {
-    if (/\.m3u8($|\?)/i.test(url)) {
+    if (isHls || /\.m3u8($|\?)/i.test(url)) {
       const Hls = await loadHls().catch(() => null);
       if (id !== session) return;
       if (Hls?.isSupported()) {
@@ -314,10 +337,8 @@ function fail(id) {
 }
 function start(url) {
   retries = 0;
-  if (url) {
-    state.station = url;
-    save();
-  }
+  countPlay = true;
+  if (url) selectStation(url);
   connect();
 }
 function step(offset) {
@@ -325,8 +346,7 @@ function step(offset) {
   const at = list.findIndex((s) => s.url === currentStation().url);
   const next = list[(at + offset + list.length) % list.length].url;
   if (status === "stopped") {
-    state.station = next;
-    save();
+    selectStation(next);
     renderRadio();
   } else {
     start(next);
@@ -382,6 +402,28 @@ $("bars").append(
 
 /* ---------- 選台 ---------- */
 
+const STAR_PATH = '<path d="M12 3.200l2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 17l-5.400 2.900 1.100-6.100L3.200 9.600l6.100-.8z"';
+const MINE_GROUP = "收藏與常聽";
+const listens = (s) => state.plays[s.url] || 0;
+// 加星的排最前面，其餘依自己的收聽次數；熱門 50 除了加星之外維持點播數排序
+const byHabit = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]) || listens(b) - listens(a));
+const starsFirst = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]));
+function stationGroups() {
+  const groups = {};
+  const mine = byHabit(allStations().filter((s) => state.stars[s.url] || listens(s)));
+  if (mine.length) groups[MINE_GROUP] = mine;
+  if (top50.stations.length) groups[TOP_GROUP] = starsFirst(top50.stations);
+  for (const s of byHabit([...customStations(), ...STATIONS])) (groups[s.group] ??= []).push(s);
+  return groups;
+}
+function toggleStar(s) {
+  if (state.stars[s.url]) delete state.stars[s.url];
+  else state.stars[s.url] = stationData(s);
+  save();
+  renderStations();
+  [...$("stationList").querySelectorAll(".star")].find((b) => b.dataset.url === s.url)?.focus();
+}
+
 // 第一層是分類的大字卡，點進去才是電台的小字卡；搜尋時直接列出所有符合的電台
 let openGroup = "";
 function groupCard(group, stations, current) {
@@ -406,10 +448,17 @@ function stationCard(s, current) {
       },
     },
     s.name,
-    el("small", { textContent: s.custom ? new URL(s.url).hostname : s.area }),
+    el("small", { textContent: s.custom ? new URL(s.url).hostname : openGroup === TOP_GROUP && s.rank ? `第 ${s.rank} 名 · ${s.area}` : s.area }),
   );
   if (s.url === current) pick.setAttribute("aria-current", "true");
-  const card = el("div", { className: "station-card" }, pick);
+  const starred = Boolean(state.stars[s.url]);
+  const star = el(
+    "button",
+    { type: "button", className: "star", "aria-pressed": starred, "aria-label": `收藏 ${s.name}`, onclick: () => toggleStar(s) },
+    svg(starred ? `${STAR_PATH}/>` : stroke(`${STAR_PATH}/>`)),
+  );
+  star.dataset.url = s.url;
+  const card = el("div", { className: "station-card" }, pick, star);
   if (s.custom) {
     card.append(el("button", { type: "button", className: "del", textContent: "刪除", "aria-label": `刪除 ${s.name}`, onclick: () => removeStation(s) }));
   }
@@ -418,8 +467,7 @@ function stationCard(s, current) {
 function renderStations() {
   const query = $("stationSearch").value.trim().toLowerCase();
   const current = currentStation().url;
-  const groups = {};
-  for (const s of allStations()) (groups[s.group] ??= []).push(s);
+  const groups = stationGroups();
   if (!groups[openGroup]) openGroup = "";
   $("backToGroups").hidden = !openGroup || Boolean(query);
   $("addStation").hidden = Boolean(openGroup || query);
@@ -431,11 +479,14 @@ function renderStations() {
     return;
   }
   const found = query
-    ? allStations().filter((s) => `${s.name} ${s.group} ${s.area}`.toLowerCase().includes(query))
+    ? byHabit(allStations()).filter((s) => `${s.name} ${s.group} ${s.area}`.toLowerCase().includes(query))
     : groups[openGroup];
   $("stationList").className = "station-cards";
   $("stationList").replaceChildren(
     ...(found.length ? found.map((s) => stationCard(s, current)) : [el("p", { className: "empty", textContent: "找不到符合的電台。" })]),
+    ...(openGroup === TOP_GROUP && !query
+      ? [el("p", { className: "note", textContent: `依公開電台目錄 Radio Browser 近一天的點播數排序，${top50.updated} 更新並檢查過可播放。` })]
+      : []),
   );
 }
 function showGroup(group) {
@@ -450,7 +501,10 @@ function removeStation(station) {
   if (currentStation().url === station.url) {
     stop();
     state.station = null;
+    state.current = null;
   }
+  delete state.stars[station.url];
+  delete state.plays[station.url];
   state.custom = state.custom.filter((s) => s.url !== station.url);
   save();
   renderRadio();
@@ -485,6 +539,15 @@ $("stationForm").onsubmit = (e) => {
   $("stationsDialog").close();
   start(url);
 };
+// 名單抓不到時，其他分類照常使用
+fetch("data/top50.json", { cache: "no-cache" })
+  .then((response) => (response.ok ? response.json() : Promise.reject()))
+  .then((list) => {
+    top50 = { ...list, stations: list.stations.map((s, i) => ({ ...s, group: TOP_GROUP, rank: i + 1 })) };
+    renderRadio();
+    if ($("stationsDialog").open) renderStations();
+  })
+  .catch(() => {});
 $("stationSearch").oninput = renderStations;
 $("openStations").onclick = () => {
   openGroup = "";
@@ -680,7 +743,7 @@ $("placeForm").onsubmit = (e) => {
 };
 if (!TOWNS[state.county]?.some(([name]) => name === state.town)) {
   state.county = "嘉義縣";
-  state.town = "梅山鄉";
+  state.town = "竹崎鄉";
   state.spot = null;
 }
 
@@ -1010,7 +1073,7 @@ for (const button of document.querySelectorAll("[data-try]")) {
   };
 }
 // 關閉事件會晚一點才到，那時可能已經換成別的聲音，所以各視窗只停自己的聲音
-$("alarmsDialog").onclose = () => trying && !$("alarmsDialog").open && stopBell();
+for (const id of ["alarmsDialog", "timerDialog"]) $(id).onclose = () => trying && !$(id).open && stopBell();
 $("ringDialog").onclose = () => ringing && !trying && !$("ringDialog").open && stopBell();
 $("ringStop").onclick = () => {
   stopBell();
@@ -1068,7 +1131,7 @@ function checkTimer() {
   if (!state.timer?.end) return;
   const late = Date.now() - state.timer.end;
   if (late > 3 * 60000) return setTimer(null); // 網頁關閉期間早已結束，不再補響
-  if (late >= 0 && !ringing) {
+  if (late >= 0 && (!ringing || trying)) {
     setTimer(null);
     return ring("時間到", { sound: state.timerSound });
   }
@@ -1104,11 +1167,8 @@ const PALETTE_ICON = stroke(
 // [代號, 名稱, 圖示顏色, 底色, 圖示]
 const THEMES = [
   ["mono", "黑白", "#111111", "#ffffff", stroke('<rect x="5" y="2.500" width="14" height="19" rx="2"/><path d="M8.500 7h7M8.500 10.500h7M8.500 14h4.500"/>')],
-  ["light", "晨光", "#ffdf87", "#0e5a6b", stroke('<path d="M3 18h18M6.500 18a5.500 5.500 0 0 1 11 0M12 5v3.500M4.500 9.500l2 2M19.500 9.500l-2 2"/>')],
-  ["dark", "夜晚", "#ffd166", "#0b4553", '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>'],
-  ["pink", "粉紅蝴蝶結", "#d6143c", "#ffd3e1", '<path d="M10.300 10.200C8 7.500 4.500 6 3 7c-1.300 1-1.300 9 0 10 1.500 1 5-.5 7.300-3.200zM13.700 10.200C16 7.500 19.500 6 21 7c1.300 1 1.300 9 0 10-1.500 1-5-.5-7.300-3.200z"/><circle cx="12" cy="12" r="2.600"/>'],
-  ["showa", "昭和童趣", "#cf2f1b", "#ffe27a", '<path d="M11 13h2v9h-2zM12 21c-3 0-5-1.500-5.500-4 3 0 5 1.500 5.500 4zM12 21c3 0 5-1.500 5.500-4-3 0-5 1.500-5.500 4z"/><path d="M6 3.500l3.200 2.700L12 2l2.800 4.200L18 3.500V9a6 6 0 0 1-12 0z"/>'],
-  ["scifi", "科幻霓虹", "#22e6ff", "#0a1030", stroke('<path d="M12 2.500c3.500 2.500 4.500 6.500 4.500 10.500l-2 3h-5l-2-3c0-4 1-8 4.500-10.500zM7.500 12L4 15.500V19l5-3M16.500 12l3.500 3.500V19l-5-3M12 18.500V22"/><circle cx="12" cy="9.500" r="1.800"/>')],
+  ["scifi", "科幻", "#22e6ff", "#0a1030", stroke('<path d="M12 2.500c3.500 2.500 4.500 6.500 4.500 10.500l-2 3h-5l-2-3c0-4 1-8 4.500-10.500zM7.500 12L4 15.500V19l5-3M16.500 12l3.500 3.500V19l-5-3M12 18.500V22"/><circle cx="12" cy="9.500" r="1.800"/>')],
+  ["night", "夜間", "#82786a", "#000000", '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>'],
 ];
 function applyTheme() {
   if (!THEMES.some(([id]) => id === state.theme)) state.theme = "mono";

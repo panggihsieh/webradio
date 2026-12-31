@@ -30,122 +30,6 @@
   --border: #222222;
   color-scheme: light;
 }
-/* 晨光 */
-:root[data-theme="light"] {
-  --bg: #ffffff;
-  --ink: #16303b;
-  --hover: #d5eaed;
-  --accent: #0e5a6b;
-  --accent-ink: #ffffff;
-  --red: #cc3218;
-  --green: #1a7541;
-  --blue: #1b5cab;
-  --error: #b3261e;
-  --top: #0e5a6b;
-  --top-ink: #ffffff;
-  --now: #dcf0f0;
-  --card: #123f52;
-  --card-ink: #ffdf87;
-  --cal: #fffdf7;
-  --radio: #ffefc6;
-  --wx: #e0ecfb;
-  --wx-today: #ffffff;
-  --wx-line: #7fa6d6;
-  --top-line: #ffdf87;
-  --north: #8fcfe0;
-  --central: #f5cf6b;
-  --south: #f3a283;
-  --east: #9ed39a;
-  --islands: #c5b3ea;
-  --border: #2f5563;
-  color-scheme: light;
-}
-/* 夜晚 */
-:root[data-theme="dark"] {
-  --bg: #14212a;
-  --ink: #e8f1f2;
-  --hover: #2b4450;
-  --accent: #7fd0dc;
-  --accent-ink: #0b2630;
-  --red: #ff8f75;
-  --green: #7fd39c;
-  --blue: #8dbcf7;
-  --error: #ff9d92;
-  --top: #0b4553;
-  --top-ink: #ffffff;
-  --now: #0e2c36;
-  --card: #ffd166;
-  --card-ink: #14303c;
-  --cal: #111a20;
-  --radio: #30270f;
-  --wx: #11233d;
-  --wx-today: #1f3b61;
-  --wx-line: #45679a;
-  --top-line: #ffd166;
-  --north: #3d6c7a;
-  --central: #7a6530;
-  --south: #7d4b3a;
-  --east: #456b45;
-  --islands: #5d5280;
-  --border: #0b1a22;
-  color-scheme: dark;
-}
-/* 粉紅蝴蝶結 */
-:root[data-theme="pink"] {
-  --bg: #ffffff;
-  --accent-ink: #ffffff;
-  --wx-today: #ffffff;
-  --ink: #5a1f36;
-  --hover: #ffdce8;
-  --accent: #c2255c;
-  --red: #d6143c;
-  --green: #1f7a57;
-  --blue: #2f62b5;
-  --top: #d6336c;
-  --top-ink: #ffffff;
-  --top-line: #ffffff;
-  --now: #ffe3ec;
-  --card: #d6143c;
-  --card-ink: #ffffff;
-  --cal: #fffafb;
-  --radio: #ffd3e1;
-  --wx: #ffeef4;
-  --wx-line: #f09ab8;
-  --north: #ffb3cb;
-  --central: #ffe08f;
-  --south: #ffa08e;
-  --east: #a9dcc0;
-  --islands: #cdb9ee;
-  --border: #8f3a5a;
-}
-/* 昭和童趣 */
-:root[data-theme="showa"] {
-  --accent-ink: #ffffff;
-  --bg: #fffdf5;
-  --ink: #4a2a12;
-  --hover: #ffe9a8;
-  --accent: #1c669b;
-  --red: #cf2f1b;
-  --green: #217a3c;
-  --blue: #1c5fa8;
-  --top: #cf2f1b;
-  --top-ink: #ffffff;
-  --top-line: #f7c600;
-  --now: #cdeafa;
-  --card: #f7c600;
-  --card-ink: #8a1f0d;
-  --cal: #fffdf5;
-  --radio: #ffe27a;
-  --wx: #d8f0d2;
-  --wx-today: #fffdf5;
-  --wx-line: #7fb574;
-  --north: #9bd3f2;
-  --central: #ffd84d;
-  --south: #ff9a7d;
-  --east: #a5d98c;
-  --islands: #f2b5d4;
-  --border: #6b4a2c;
-}
 /* 科幻霓虹 */
 :root[data-theme="scifi"] {
   --bg: #0b1026;
@@ -179,6 +63,38 @@
 [data-theme="scifi"] :is(.title, .digit, .lunar-day, #radioName) { text-shadow: 0 0 .25em currentColor; }
 [data-theme="scifi"] :is(.digit, .play, .disc, .board .box) { box-shadow: 0 0 calc(12 * var(--u)) rgb(34 230 255 / .45); }
 [data-theme="scifi"] .disc { box-shadow: 0 0 calc(16 * var(--u)) rgb(255 92 200 / .7); }
+/* 夜間：全黑底、低亮度，暗處不顯眼 */
+:root[data-theme="night"] {
+  --bg: #000000;
+  --ink: #82786a;
+  --hover: #1a1713;
+  --accent: #6e6558;
+  --accent-ink: #000000;
+  --red: #96584a;
+  --green: #64805f;
+  --blue: #687c96;
+  --error: #b0675a;
+  --top: #000000;
+  --top-ink: #82786a;
+  --top-line: #2b2721;
+  --now: #000000;
+  --card: #0e0c0a;
+  --card-ink: #82786a;
+  --cal: #000000;
+  --radio: #000000;
+  --wx: #000000;
+  --wx-today: #14110e;
+  --wx-line: #2b2721;
+  --north: #26221d;
+  --central: #332d26;
+  --south: #26221d;
+  --east: #3d362d;
+  --islands: #2d2822;
+  --border: #0a0908;
+  color-scheme: dark;
+}
+[data-theme="night"] .version img { opacity: .35; }
+[data-theme="night"] .bars i { background: var(--accent); }
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -380,6 +296,7 @@ svg { fill: currentColor; display: block; }
 .day .temp svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
 /* 黑白主題的天氣圖示和音波也是黑色 */
 [data-theme="mono"] .day svg { color: var(--icon); }
+[data-theme="night"] .day svg { color: var(--ink); }
 [data-theme="mono"] .bars i { background: var(--ink); }
 .temp svg, .high { color: var(--red); }
 .low { color: var(--blue); }
@@ -464,7 +381,8 @@ dialog input, dialog select {
 .timer-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 14px 0; }
 .timer-actions .box { min-height: 60px; font-size: 22px; }
 .timer-actions [aria-disabled="true"] { opacity: .4; cursor: default; }
-.sound-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; padding: 0; border: 0; }
+.sound-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 10px; padding: 0; border: 0; }
+.try-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
 .sound-pick legend { padding: 0 0 6px; }
 .sound-pick label { position: relative; }
 .sound-pick input { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
@@ -563,16 +481,19 @@ summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
   font-weight: 700;
 }
 .group-card small { font-size: 16px; font-weight: 400; }
-.station-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; margin-top: 14px; }
+.station-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; margin-top: 14px; }
 .station-cards .empty { grid-column: 1 / -1; }
-.station-card { display: flex; flex-direction: column; border: 1.5px solid var(--accent); border-radius: 9px; overflow: hidden; }
-.pick { flex: 1; min-height: 76px; padding: 10px 8px; font-size: 17px; overflow-wrap: anywhere; }
+.station-card { display: grid; grid-template-columns: minmax(0, 1fr) 44px; border: 1.5px solid var(--accent); border-radius: 9px; overflow: hidden; }
+.pick { min-height: 76px; padding: 10px 8px; font-size: 17px; overflow-wrap: anywhere; }
 .pick small { display: block; margin-top: 3px; font-size: 14px; }
-.station-card .del { min-height: 40px; border-top: 1px solid var(--accent); font-size: 15px; text-decoration: underline; }
+.star { display: grid; place-items: center; }
+.star svg { width: 25px; height: 25px; }
+.station-cards .note { grid-column: 1 / -1; }
+.station-card .del { grid-column: 1 / -1; min-height: 40px; border-top: 1px solid var(--accent); font-size: 15px; text-decoration: underline; }
 .group-card:hover { text-decoration: underline; }
-.pick:hover, .station-card .del:hover { background: var(--hover); }
+.pick:hover, .star:hover, .station-card .del:hover { background: var(--hover); }
 :is(.pick, .group-card)[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
-:is(.pick, .group-card):focus-visible, .station-card .del:focus-visible { outline-offset: -4px; }
+:is(.pick, .group-card):focus-visible, .star:focus-visible, .station-card .del:focus-visible { outline-offset: -4px; }
 .empty { padding: 14px 0; }
 
 @media (max-width: 480px) {
