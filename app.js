@@ -1,0 +1,681 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+
+// 建立元素；文字一律走 textContent，使用者輸入不會被當成 HTML。
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith("aria-")) node.setAttribute(key, value);
+    else node[key] = value;
+  }
+  node.append(...children);
+  return node;
+}
+
+/* ---------- 本機儲存 ---------- */
+
+const STORE_KEY = "webradio";
+const state = {
+  title: "大南五甲邦基師",
+  hours: "24",
+  theme: "light",
+  county: "嘉義縣",
+  town: "太保市",
+  volume: 55,
+  muted: false,
+  station: null, // 目前電台的網址
+  custom: [], // [{ name, url }]
+  events: [], // [{ id, date: "YYYY-MM-DD", time: "HH:MM" | "", text }]
+  forecast: null, // { place, at, daily }
+};
+try {
+  Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY)) || {});
+} catch {
+  // 儲存內容毀損或瀏覽器停用儲存時，使用預設值
+}
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  } catch {
+    // 無痕模式或空間不足時，這次的變更只留到關閉頁面
+  }
+}
+
+const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+const DAY_CLASS = { 0: "sun", 6: "sat" }; // 週日紅、週六綠
+const pad = (n) => String(n).padStart(2, "0");
+const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/* ---------- 標題 ---------- */
+
+function renderTitle() {
+  $("title").textContent = state.title;
+  document.title = state.title;
+}
+function editTitle() {
+  $("titleInput").value = state.title;
+  $("title").hidden = true;
+  $("titleInput").hidden = false;
+  $("titleInput").focus();
+  $("titleInput").select();
+}
+function closeTitle(keep) {
+  if ($("titleInput").hidden) return;
+  const text = $("titleInput").value.trim();
+  if (keep && text) {
+    state.title = text;
+    save();
+  }
+  $("titleInput").hidden = true;
+  $("title").hidden = false;
+  renderTitle();
+}
+$("title").onclick = editTitle;
+$("titleInput").onblur = () => closeTitle(true);
+$("titleInput").onkeydown = (e) => {
+  if (e.isComposing) return; // 注音選字時的 Enter 不算送出
+  if (e.key === "Enter") closeTitle(true);
+  if (e.key === "Escape") closeTitle(false);
+};
+
+/* ---------- 時鐘與農曆 ---------- */
+
+const lunarFormat = new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "long", day: "numeric" });
+function lunar(date) {
+  const parts = Object.fromEntries(lunarFormat.formatToParts(date).map((p) => [p.type, p.value]));
+  const month = parts.month
+    .replace(/冬月|十一月/, "十一月(冬月)")
+    .replace(/臘月|腊月|十二月/, "十二月(臘月)");
+  return { month, day: parseInt(parts.day, 10) };
+}
+
+const digits = [...document.querySelectorAll(".digit")];
+let shownMinute = "";
+let shownDay = "";
+function tick(force) {
+  const now = new Date();
+  const minute = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const day = dateKey(now);
+  if (force || minute !== shownMinute) {
+    shownMinute = minute;
+    const hour = state.hours === "12" ? now.getHours() % 12 || 12 : now.getHours();
+    [...(pad(hour) + pad(now.getMinutes()))].forEach((c, i) => digits[i].replaceChildren(el("span", { textContent: c })));
+    $("clock").dateTime = minute;
+    $("ampm").hidden = state.hours !== "12";
+    $("ampm").textContent = now.getHours() < 12 ? "上午" : "下午";
+  }
+  if (day !== shownDay) {
+    const followToday = !shownDay || `${viewYear}-${pad(viewMonth + 1)}` === shownDay.slice(0, 7);
+    shownDay = day;
+    const l = lunar(now);
+    $("lunarMonth").textContent = l.month;
+    $("lunarDay").textContent = `${l.day}日`;
+    if (followToday) showToday();
+    else renderCalendar();
+    loadForecast();
+  }
+}
+
+/* ---------- 月曆 ---------- */
+
+let viewYear = 0;
+let viewMonth = 0;
+function showToday() {
+  const now = new Date();
+  viewYear = now.getFullYear();
+  viewMonth = now.getMonth();
+  renderCalendar();
+}
+function moveMonth(step) {
+  const d = new Date(viewYear, viewMonth + step, 1);
+  viewYear = d.getFullYear();
+  viewMonth = d.getMonth();
+  renderCalendar();
+}
+function renderCalendar() {
+  const now = new Date();
+  const today = dateKey(now);
+  const isThisMonth = viewYear === now.getFullYear() && viewMonth === now.getMonth();
+  $("calTitle").replaceChildren(`${viewYear} 年`, el("span", { className: "disc", textContent: viewMonth + 1 }), "月");
+  $("weekdays").replaceChildren(
+    ...WEEK.map((w, i) => el("span", { textContent: w, className: `${DAY_CLASS[i] || ""} ${isThisMonth && i === now.getDay() ? "on" : ""}` })),
+  );
+
+  const busy = new Map();
+  for (const e of state.events) busy.set(e.date, (busy.get(e.date) || 0) + 1);
+  const cells = [];
+  const last = new Date(viewYear, viewMonth + 1, 0).getDate();
+  for (let n = 1; n <= last; n++) {
+    const date = new Date(viewYear, viewMonth, n);
+    const key = dateKey(date);
+    const count = busy.get(key);
+    const button = el("button", {
+      type: "button",
+      textContent: n,
+      className: `${DAY_CLASS[date.getDay()] || ""} ${key === today ? "disc" : ""} ${count ? "has" : ""}`,
+      onclick: () => openEvents(key),
+      "aria-label": `${viewMonth + 1}月${n}日 週${WEEK[date.getDay()]}${count ? `，${count} 個行程` : ""}`,
+    });
+    if (key === today) button.setAttribute("aria-current", "date");
+    if (n === 1) button.style.gridColumnStart = date.getDay() + 1;
+    cells.push(button);
+  }
+  $("days").replaceChildren(...cells);
+  $("openEvents").textContent = busy.get(today) ? `行程 ${busy.get(today)}` : "行程";
+}
+$("prevMonth").onclick = () => moveMonth(-1);
+$("nextMonth").onclick = () => moveMonth(1);
+$("calTitle").onclick = showToday;
+
+/* ---------- 電台播放 ---------- */
+
+const HLS_SRC = "https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.light.min.js";
+const HLS_HASH = "sha384-6zVopFZ6MnadnshQ07Vs8phFH+j+4/Ug+8qEZUIrwOiEv3+rW6ndNweevq1hUH93";
+const CONNECT_TIMEOUT = 15000;
+const MAX_RETRY = 3;
+
+const audio = new Audio();
+let hls = null;
+let session = 0; // 每次播放或停止就加一，舊連線的事件因此失效
+let status = "stopped"; // stopped | loading | playing | error
+let retries = 0;
+let timer = 0;
+
+const allStations = () => [
+  ...state.custom.map((s) => ({ ...s, group: "我的電台", area: "自行新增", custom: true })),
+  ...STATIONS,
+];
+const currentStation = () => allStations().find((s) => s.url === state.station) || STATIONS[0];
+
+function renderRadio() {
+  const s = currentStation();
+  const text = { stopped: "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
+  $("radioMeta").textContent = `${s.group} · ${s.area} / ${text}`;
+  $("radioName").textContent = s.name;
+  const active = status === "playing" || status === "loading";
+  document.body.classList.toggle("active", active);
+  document.body.classList.toggle("playing", status === "playing");
+  $("play").setAttribute("aria-label", active ? "停止" : "播放");
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: `${s.group} · ${s.area}` });
+    navigator.mediaSession.playbackState = active ? "playing" : "paused";
+  }
+}
+function setStatus(next) {
+  status = next;
+  renderRadio();
+}
+
+let hlsLoader = null;
+function loadHls() {
+  hlsLoader ??= new Promise((resolve, reject) => {
+    const script = el("script", { src: HLS_SRC, integrity: HLS_HASH, crossOrigin: "anonymous" });
+    script.onload = () => resolve(window.Hls);
+    script.onerror = () => {
+      hlsLoader = null;
+      script.remove();
+      reject(new Error("hls.js"));
+    };
+    document.head.append(script);
+  });
+  return hlsLoader;
+}
+
+function disconnect() {
+  session++;
+  clearTimeout(timer);
+  hls?.destroy();
+  hls = null;
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load(); // 直播要真的斷線，否則暫停後仍會繼續下載
+}
+function stop() {
+  disconnect();
+  retries = 0;
+  setStatus("stopped");
+}
+async function connect() {
+  disconnect();
+  const id = session;
+  const { url } = currentStation();
+  setStatus("loading");
+  timer = setTimeout(() => fail(id), CONNECT_TIMEOUT);
+  audio.onplaying = () => {
+    if (id !== session) return;
+    clearTimeout(timer);
+    retries = 0;
+    setStatus("playing");
+  };
+  audio.onwaiting = () => {
+    if (id !== session) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => fail(id), CONNECT_TIMEOUT);
+    setStatus("loading");
+  };
+  audio.onerror = audio.onended = () => fail(id);
+  try {
+    if (/\.m3u8($|\?)/i.test(url)) {
+      const Hls = await loadHls().catch(() => null);
+      if (id !== session) return;
+      if (Hls?.isSupported()) {
+        hls = new Hls();
+        hls.on(Hls.Events.ERROR, (_, data) => data.fatal && fail(id));
+        hls.loadSource(url);
+        hls.attachMedia(audio);
+      } else {
+        audio.src = url; // iPhone 的 Safari 內建支援
+      }
+    } else {
+      audio.src = url;
+    }
+    await audio.play();
+  } catch (error) {
+    if (error.name !== "AbortError") fail(id);
+  }
+}
+function fail(id) {
+  if (id !== session) return;
+  disconnect();
+  if (retries < MAX_RETRY) {
+    retries++;
+    setStatus("loading");
+    timer = setTimeout(connect, 1500 * retries);
+  } else {
+    retries = 0;
+    setStatus("error");
+  }
+}
+function start(url) {
+  retries = 0;
+  if (url) {
+    state.station = url;
+    save();
+  }
+  connect();
+}
+function step(offset) {
+  const list = allStations();
+  const at = list.findIndex((s) => s.url === currentStation().url);
+  const next = list[(at + offset + list.length) % list.length].url;
+  if (status === "stopped") {
+    state.station = next;
+    save();
+    renderRadio();
+  } else {
+    start(next);
+  }
+}
+const toggle = () => (status === "playing" || status === "loading" ? stop() : start());
+$("play").onclick = toggle;
+$("prevStation").onclick = () => step(-1);
+$("nextStation").onclick = () => step(1);
+if ("mediaSession" in navigator) {
+  const on = (name, fn) => navigator.mediaSession.setActionHandler(name, fn);
+  on("play", () => start());
+  on("pause", stop);
+  on("stop", stop);
+  on("previoustrack", () => step(-1));
+  on("nexttrack", () => step(1));
+}
+
+function renderVolume() {
+  audio.volume = state.volume / 100;
+  audio.muted = state.muted;
+  $("volume").value = state.volume;
+  $("volume").style.setProperty("--v", `${state.volume}%`);
+  $("volText").textContent = `${state.volume}%`;
+  $("mute").setAttribute("aria-pressed", state.muted);
+}
+function setVolume(value) {
+  state.volume = Math.min(100, Math.max(0, value));
+  state.muted = false;
+  save();
+  renderVolume();
+}
+$("volume").oninput = (e) => setVolume(Number(e.target.value));
+$("volDown").onclick = () => setVolume(state.volume - 5);
+$("volUp").onclick = () => setVolume(state.volume + 5);
+$("mute").onclick = () => {
+  state.muted = !state.muted;
+  save();
+  renderVolume();
+};
+
+const BARS = [46, 10, 42, 36, 18, 46, 20, 38, 42, 12, 46, 30, 28, 46, 14, 40, 38];
+const BAR_COLORS = ["#cc3218", "#e07a1f", "#c99700", "#2f9e5b", "#1593a5", "#2f6fc4"];
+$("bars").append(
+  ...BARS.map((height, i) => {
+    const bar = el("i");
+    bar.style.setProperty("--h", height);
+    bar.style.setProperty("--c", BAR_COLORS[i % BAR_COLORS.length]);
+    bar.style.setProperty("--t", `${0.35 + ((i * 7) % 5) * 0.09}s`);
+    return bar;
+  }),
+);
+
+/* ---------- 選台 ---------- */
+
+function renderStations() {
+  const query = $("stationSearch").value.trim().toLowerCase();
+  const found = allStations().filter((s) => `${s.name} ${s.group} ${s.area}`.toLowerCase().includes(query));
+  const current = currentStation().url;
+  const nodes = [];
+  let group = "";
+  for (const s of found) {
+    if (s.group !== group) {
+      group = s.group;
+      nodes.push(el("h3", { textContent: group }));
+    }
+    const pick = el(
+      "button",
+      {
+        type: "button",
+        className: "pick",
+        onclick: () => {
+          $("stationsDialog").close();
+          start(s.url);
+        },
+        "aria-current": s.url === current,
+      },
+      s.name,
+      el("small", { textContent: s.custom ? s.url : s.area }),
+    );
+    const row = el("div", { className: "row" }, pick);
+    if (s.custom) row.append(el("button", { type: "button", className: "del", textContent: "刪除", onclick: () => removeStation(s) }));
+    nodes.push(row);
+  }
+  if (!nodes.length) nodes.push(el("p", { className: "empty", textContent: "找不到符合的電台。" }));
+  $("stationList").replaceChildren(...nodes);
+}
+function removeStation(station) {
+  if (!confirm(`要刪除「${station.name}」嗎？`)) return;
+  if (currentStation().url === station.url) {
+    stop();
+    state.station = null;
+  }
+  state.custom = state.custom.filter((s) => s.url !== station.url);
+  save();
+  renderRadio();
+  renderStations();
+}
+// 回傳 { url } 或 { error }
+function checkStationUrl(text) {
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    return { error: "請輸入完整網址，例如 https://example.com/live.mp3" };
+  }
+  if (!/^https?:$/.test(url.protocol)) return { error: "網址要以 https:// 開頭。" };
+  if (url.protocol === "http:" && location.protocol === "https:") {
+    return { error: "瀏覽器會擋下 http:// 的串流，請改用 https:// 網址。" };
+  }
+  if (/\.(pls|m3u|asx|xspf)$/i.test(url.pathname)) {
+    return { error: "這是播放清單檔。請用記事本打開它，改貼裡面的串流網址。" };
+  }
+  if (allStations().some((s) => s.url === url.href)) return { error: "這個網址已經在電台清單裡。" };
+  return { url: url.href };
+}
+$("stationForm").onsubmit = (e) => {
+  e.preventDefault();
+  const { url, error } = checkStationUrl($("stationUrl").value.trim());
+  $("stationError").textContent = error || "";
+  if (error) return $("stationUrl").focus();
+  state.custom.push({ name: $("stationName").value.trim() || new URL(url).hostname, url });
+  e.target.reset();
+  $("addStation").open = false;
+  $("stationsDialog").close();
+  start(url);
+};
+$("stationSearch").oninput = renderStations;
+$("openStations").onclick = () => {
+  $("stationSearch").value = "";
+  $("stationError").textContent = "";
+  renderStations();
+  $("stationsDialog").showModal();
+  document.querySelector('.pick[aria-current="true"]')?.scrollIntoView({ block: "center" });
+};
+
+/* ---------- 天氣 ---------- */
+
+const CLOUD = '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z"/>';
+const HIGH_CLOUD = '<path d="M7 14.5h10a3.7 3.7 0 0 0 .5-7.35A5.7 5.7 0 0 0 6.5 8.2 3.2 3.2 0 0 0 7 14.5z"/>';
+const ICONS = {
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
+  cloud: CLOUD,
+  fog: `${HIGH_CLOUD}<path d="M4 18h16M7 21.5h10"/>`,
+  drizzle: `${HIGH_CLOUD}<path d="M8 17.5l-.7 1.5M12.5 17.5l-.7 1.5M17 17.5l-.7 1.5M10 21l-.4 1M14.500 21l-.4 1"/>`,
+  rain: `${HIGH_CLOUD}<path d="M8.500 17.500l-2 5M13 17.500l-2 5M17.500 17.500l-2 5"/>`,
+  snow: `${HIGH_CLOUD}<path d="M8 18v.01M12 18v.01M16 18v.01M10 21.500v.01M14 21.500v.01" stroke-width="2.600"/>`,
+  thunder: `${HIGH_CLOUD}<path d="M12.500 14.500l-2.500 4h4l-2.500 4"/>`,
+  thermo: '<path d="M10 13.500V5a2 2 0 0 1 4 0v8.500a4.200 4.200 0 1 1-4 0z"/><path d="M12 9v8" stroke-width="2.600"/><circle cx="12" cy="17.300" r="1.300"/>',
+};
+function icon(name) {
+  const holder = el("span");
+  holder.innerHTML = `<svg class="i-${name}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+  return holder.firstChild;
+}
+// WMO 天氣代碼
+const WMO = [
+  [[0], "晴", "sun"],
+  [[1], "晴時多雲", "sun"],
+  [[2], "多雲", "cloud"],
+  [[3], "陰", "cloud"],
+  [[45, 48], "霧", "fog"],
+  [[51, 53, 55], "毛毛雨", "drizzle"],
+  [[56, 57, 66, 67], "凍雨", "rain"],
+  [[61, 80], "小雨", "rain"],
+  [[63, 81], "中雨", "rain"],
+  [[65, 82], "大雨", "rain"],
+  [[71, 73, 75, 77, 85, 86], "下雪", "snow"],
+  [[95], "雷雨", "thunder"],
+  [[96, 99], "雷雨冰雹", "thunder"],
+];
+const describe = (code) => WMO.find(([codes]) => codes.includes(code)) || [[], "—", "cloud"];
+
+function forecastMessage(text, retry) {
+  const p = el("p", { className: "msg", textContent: text });
+  if (retry) p.append(el("button", { type: "button", className: "box", textContent: "重試", onclick: () => loadForecast(true) }));
+  $("forecast").replaceChildren(p);
+}
+function renderForecast({ daily }) {
+  const today = dateKey(new Date());
+  const cards = daily.time.map((time, i) => {
+    const [y, m, d] = time.split("-").map(Number);
+    const week = `週${WEEK[new Date(y, m - 1, d).getDay()]}`;
+    const [, text, name] = describe(daily.weather_code[i]);
+    const low = Math.round(daily.temperature_2m_min[i]);
+    const high = Math.round(daily.temperature_2m_max[i]);
+    return el(
+      "div",
+      { className: "day" },
+      el("p", { textContent: `${time === today ? "今天" : `${pad(m)}/${pad(d)}`} ${week}` }),
+      el("p", {}, icon(name), text),
+      el("p", { className: "temp" }, icon("thermo"), el("span", { className: "low", textContent: low }), "–", el("span", { className: "high", textContent: `${high}°C` })),
+    );
+  });
+  $("forecast").replaceChildren(...cards);
+}
+let forecastRequest = 0;
+async function loadForecast(force) {
+  const id = ++forecastRequest;
+  const place = state.county + state.town;
+  const cached = state.forecast;
+  const usable = cached?.place === place && cached.daily.time[0] === dateKey(new Date());
+  if (usable) renderForecast(cached);
+  else forecastMessage("讀取天氣中…");
+  if (usable && !force && Date.now() - cached.at < 30 * 60000) return;
+
+  const [, lat, lon] = TOWNS[state.county].find(([name]) => name === state.town);
+  const query = new URLSearchParams({
+    latitude: lat,
+    longitude: lon,
+    daily: "weather_code,temperature_2m_max,temperature_2m_min",
+    timezone: "Asia/Taipei",
+    forecast_days: 4,
+  });
+  try {
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error(response.status);
+    const { daily } = await response.json();
+    if (id !== forecastRequest) return;
+    state.forecast = { place, at: Date.now(), daily };
+    save();
+    renderForecast(state.forecast);
+  } catch {
+    if (id === forecastRequest && !usable) forecastMessage("目前無法取得天氣。", true);
+  }
+}
+function renderPlace() {
+  $("openMap").textContent = `${state.county} ${state.town} ▾ 四日預報`;
+}
+
+let map = null;
+let pickedCounty = "";
+function pickCounty(name) {
+  pickedCounty = name;
+  map?.select(name);
+  $("townTitle").textContent = `${name}：選擇鄉鎮市區`;
+  $("townList").replaceChildren(
+    ...TOWNS[name].map(([town]) => {
+      const checked = name === state.county && town === state.town;
+      const input = el("input", { type: "radio", name: "town", value: town, required: true, defaultChecked: checked });
+      return el("label", {}, input, el("span", { textContent: town }));
+    }),
+  );
+  $("townDialog").showModal();
+  $("townList").querySelector(":checked")?.scrollIntoView({ block: "center" });
+}
+$("openMap").onclick = async () => {
+  $("mapDialog").showModal();
+  try {
+    map ??= await createTaiwanMap($("map"), pickCounty);
+    map.select(state.county);
+  } catch {
+    // 地圖載入失敗（離線或不支援 3D）時，改用縣市按鈕
+    const buttons = Object.keys(TOWNS).map((name) =>
+      el("button", { type: "button", className: "box", textContent: name, onclick: () => pickCounty(name) }),
+    );
+    $("map").replaceChildren(
+      el("p", { className: "empty", textContent: "3D 地圖無法載入，請直接點選縣市。" }),
+      el("div", { className: "towns" }, ...buttons),
+    );
+  }
+};
+$("townDialog").onclose = () => map?.select(state.county);
+$("townForm").onsubmit = (e) => {
+  e.preventDefault();
+  state.county = pickedCounty;
+  state.town = new FormData(e.target).get("town");
+  save();
+  renderPlace();
+  $("townDialog").close();
+  $("mapDialog").close();
+  loadForecast();
+};
+if (!TOWNS[state.county]?.some(([name]) => name === state.town)) {
+  state.county = "嘉義縣";
+  state.town = "太保市";
+}
+
+/* ---------- 行程 ---------- */
+
+function renderEvents() {
+  const date = $("eventDate").value || dateKey(new Date());
+  const sorted = [...state.events].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const label = (key) => {
+    const [y, m, d] = key.split("-").map(Number);
+    return `${m}月${d}日 週${WEEK[new Date(y, m - 1, d).getDay()]}`;
+  };
+  const row = (e, withDate) =>
+    el(
+      "div",
+      { className: "row" },
+      el("div", {}, el("small", { textContent: [withDate && label(e.date), e.time || "整天"].filter(Boolean).join(" ") }), e.text),
+      el("button", {
+        type: "button",
+        className: "del",
+        textContent: "刪除",
+        "aria-label": `刪除 ${e.text}`,
+        onclick: () => {
+          state.events = state.events.filter((x) => x.id !== e.id);
+          save();
+          renderEvents();
+          renderCalendar();
+        },
+      }),
+    );
+  const same = sorted.filter((e) => e.date === date);
+  const later = sorted.filter((e) => e.date > date);
+  $("eventList").replaceChildren(
+    el("h3", { textContent: label(date) }),
+    ...(same.length ? same.map((e) => row(e)) : [el("p", { className: "empty", textContent: "這天沒有行程。" })]),
+    ...(later.length ? [el("h3", { textContent: "之後的行程" }), ...later.map((e) => row(e, true))] : []),
+  );
+}
+function openEvents(date) {
+  $("eventForm").reset();
+  $("eventDate").value = date;
+  renderEvents();
+  $("eventsDialog").showModal();
+}
+$("openEvents").onclick = () => openEvents(dateKey(new Date()));
+$("eventDate").onchange = renderEvents;
+$("eventForm").onsubmit = (e) => {
+  e.preventDefault();
+  const text = $("eventText").value.trim();
+  if (!text) return;
+  state.events.push({ id: `${Date.now()}-${Math.random()}`, date: $("eventDate").value, time: $("eventTime").value, text });
+  save();
+  $("eventText").value = "";
+  $("eventTime").value = "";
+  renderEvents();
+  renderCalendar();
+};
+
+/* ---------- 設定 ---------- */
+
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = state.theme === "auto" ? (darkQuery.matches ? "dark" : "light") : state.theme;
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--top").trim();
+}
+darkQuery.onchange = applyTheme;
+$("setHours").value = state.hours;
+$("setTheme").value = state.theme;
+$("setHours").onchange = (e) => {
+  state.hours = e.target.value;
+  save();
+  tick(true);
+};
+$("setTheme").onchange = (e) => {
+  state.theme = e.target.value;
+  save();
+  applyTheme();
+};
+$("openSettings").onclick = () => $("settingsDialog").showModal();
+
+for (const dialog of document.querySelectorAll("dialog")) {
+  dialog.querySelector("[data-close]").onclick = () => dialog.close();
+  dialog.addEventListener("click", (e) => e.target === dialog && e.offsetY < 0 && dialog.close());
+}
+
+/* ---------- 啟動 ---------- */
+
+applyTheme();
+renderTitle();
+renderVolume();
+renderRadio();
+renderPlace();
+tick(true);
+setInterval(() => tick(), 1000);
+setInterval(() => loadForecast(), 30 * 60000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    tick();
+    loadForecast();
+  }
+});

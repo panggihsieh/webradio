@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>網路收音機</title>
+<meta name="description" content="時鐘、農曆、月曆、網路電台與全台鄉鎮天氣">
+<meta name="theme-color" content="#0e5a6b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="board">
+  <header class="top">
+    <h1 class="title">
+      <button id="title" type="button" title="點一下修改標題"></button>
+      <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
+    </h1>
+    <p class="version">v0.1.0<br>網路收音機</p>
+  </header>
+
+  <section class="now" aria-label="現在時間">
+    <time id="clock" class="clock">
+      <span class="digit"></span><span class="digit"></span>
+      <span class="colon" aria-hidden="true"></span>
+      <span class="digit"></span><span class="digit"></span>
+    </time>
+    <div class="lunar">
+      <p><small>農曆</small> <span id="lunarMonth"></span></p>
+      <p id="lunarDay" class="lunar-day"></p>
+      <p id="ampm" class="ampm" hidden></p>
+    </div>
+  </section>
+
+  <section class="calendar" aria-label="月曆">
+    <div class="cal-head">
+      <button id="prevMonth" class="arrow" type="button" aria-label="上個月">〈</button>
+      <button id="calTitle" class="cal-title" type="button" title="回到今天"></button>
+      <button id="nextMonth" class="arrow" type="button" aria-label="下個月">〉</button>
+    </div>
+    <div id="weekdays" class="week" aria-hidden="true"></div>
+    <div id="days" class="week days"></div>
+  </section>
+
+  <section class="radio" aria-label="電台">
+    <div class="radio-head">
+      <div class="radio-info">
+        <p id="radioMeta" role="status"></p>
+        <h2 id="radioName"></h2>
+      </div>
+      <button id="openStations" class="box" type="button">☰ 選台</button>
+    </div>
+    <div class="controls">
+      <button id="prevStation" class="skip" type="button" aria-label="上一台"><svg viewBox="0 0 48 24"><path d="M22 2v20L2 12zM46 2v20L26 12z"/></svg></button>
+      <button id="play" class="play" type="button" aria-label="播放">
+        <svg viewBox="0 0 24 24"><path class="i-play" d="M6 3l15 9-15 9z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+      </button>
+      <button id="nextStation" class="skip" type="button" aria-label="下一台"><svg viewBox="0 0 48 24"><path d="M2 2v20l20-10zM26 2v20l20-10z"/></svg></button>
+      <div id="bars" class="bars" aria-hidden="true"></div>
+    </div>
+    <div class="volume">
+      <label for="volume">音量</label>
+      <button id="volDown" type="button" aria-label="降低音量">−</button>
+      <input id="volume" type="range" min="0" max="100" step="1">
+      <button id="volUp" type="button" aria-label="提高音量">＋</button>
+      <output id="volText" for="volume"></output>
+      <button id="mute" type="button" aria-pressed="false">靜音</button>
+    </div>
+  </section>
+
+  <section class="weather" aria-label="天氣預報">
+    <div class="weather-head">
+      <button id="openMap" class="box" type="button" title="用地圖選擇鄉鎮"></button>
+      <div class="actions">
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+        <button id="openEvents" class="box" type="button">行程</button>
+        <button id="openSettings" class="box" type="button">設定</button>
+      </div>
+    </div>
+    <div id="forecast" class="forecast" aria-live="polite"></div>
+  </section>
+</main>
+
+<dialog id="stationsDialog" aria-labelledby="stationsTitle">
+  <div class="dlg-head"><h2 id="stationsTitle">選台</h2><button class="box" type="button" data-close>關閉</button></div>
+  <details id="addStation">
+    <summary>＋ 輸入網址新增電台</summary>
+    <form id="stationForm" class="form" novalidate>
+      <label>串流網址<input id="stationUrl" type="url" inputmode="url" placeholder="https://…" autocomplete="off"></label>
+      <label>電台名稱（可不填）<input id="stationName" type="text" maxlength="40" autocomplete="off"></label>
+      <p id="stationError" class="error" role="alert"></p>
+      <button class="box solid" type="submit">新增並播放</button>
+    </form>
+  </details>
+  <input id="stationSearch" type="search" placeholder="搜尋電台名稱或地區" aria-label="搜尋電台">
+  <div id="stationList" class="station-list"></div>
+</dialog>
+
+<dialog id="mapDialog" aria-labelledby="mapTitle">
+  <div class="dlg-head"><h2 id="mapTitle">點選縣市</h2><button class="box" type="button" data-close>關閉</button></div>
+  <div id="map" class="map"><p class="empty">地圖載入中…</p></div>
+  <p class="note">拖曳可以轉動地圖。金門、連江的位置和大小為示意。</p>
+</dialog>
+
+<dialog id="townDialog" aria-labelledby="townTitle">
+  <form id="townForm">
+    <div class="dlg-head"><h2 id="townTitle"></h2></div>
+    <div id="townList" class="towns"></div>
+    <div class="dlg-foot">
+      <button class="box" type="button" data-close>返回地圖</button>
+      <button class="box solid" type="submit">確認</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="eventsDialog" aria-labelledby="eventsTitle">
+  <div class="dlg-head"><h2 id="eventsTitle">行程</h2><button class="box" type="button" data-close>關閉</button></div>
+  <form id="eventForm" class="form">
+    <div class="form-row">
+      <label>日期<input id="eventDate" type="date" required></label>
+      <label>時間（可不填）<input id="eventTime" type="time"></label>
+    </div>
+    <label>內容<input id="eventText" type="text" maxlength="60" required autocomplete="off"></label>
+    <button class="box solid" type="submit">新增行程</button>
+  </form>
+  <div id="eventList"></div>
+</dialog>
+
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+  <div class="dlg-head"><h2 id="settingsTitle">設定</h2><button class="box" type="button" data-close>關閉</button></div>
+  <div class="form">
+    <label>時間格式<select id="setHours"><option value="24">24 小時制</option><option value="12">12 小時制</option></select></label>
+    <label>配色主題<select id="setTheme">
+      <option value="light">晨光（預設）</option>
+      <option value="dark">夜晚</option>
+      <option value="pink">粉紅蝴蝶結</option>
+      <option value="showa">昭和童趣</option>
+      <option value="scifi">科幻霓虹</option>
+      <option value="auto">跟隨系統（晨光／夜晚）</option>
+    </select></label>
+    <p class="note">標題、電台、行程與設定都只存在這台裝置的瀏覽器裡。清除瀏覽資料時會一併刪除。</p>
+  </div>
+</dialog>
+
+<script src="data/towns.js"></script>
+<script src="data/map.js"></script>
+<script src="data/stations.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
