@@ -36,7 +36,7 @@ const state = {
   station: null, // 目前電台的網址
   custom: [], // [{ name, url }]
   events: [], // [{ id, date: "YYYY-MM-DD", time: "HH:MM" | "", text }]
-  // text 是提醒文字；sound 是 birds 鳥叫、voice 語音唸出、silent 靜音只顯示文字
+  // text 是提醒文字；sound 是 birds 鳥叫、insects 蟲鳴、voice 語音唸出、silent 靜音只顯示文字
   alarms: [
     { time: "06:30", on: false, text: "", sound: "birds" },
     { time: "07:00", on: false, text: "", sound: "birds" },
@@ -45,6 +45,7 @@ const state = {
   alarmVolume: 70,
   chime: "0", // 整點報時：0 關、1 只在 7–22 時、2 全天
   keepAwake: true,
+  timerSound: "birds",
   timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready
   forecast: null, // { place, at, daily }
 };
@@ -751,8 +752,10 @@ const alarmsWanted = () => state.chime !== "0" || state.alarms.some((a) => a.on)
 const bellWanted = () => alarmsWanted() || Boolean(state.timer?.end);
 
 const RING_TIME = 60000;
+const TRY_TEXT = { birds: "試聽鳥叫", insects: "試聽蟲鳴" };
 let ringTimer = 0;
 let speaking = null;
+let trying = false; // 正在試聽
 
 function playBell(file) {
   bell.src = `sounds/${file}.mp3`;
@@ -768,10 +771,11 @@ function stopBell() {
   bell.pause();
   ringing = false;
   silentRing = false;
+  trying = false;
   speaking = null;
   window.speechSynthesis?.cancel();
   renderVolume();
-  $("tryAlarm").textContent = "試聽鳥叫";
+  for (const button of document.querySelectorAll("[data-try]")) button.textContent = TRY_TEXT[button.dataset.try];
 }
 bell.onended = () => {
   stopBell();
@@ -817,21 +821,21 @@ function ring(title, { text = "", sound = "birds", spoken = title } = {}) {
   $("ringNote").hidden = true;
   $("ringDialog").showModal();
 
-  const birds = () => {
+  const nature = () => {
     speaking = null;
     clearTimeout(ringTimer);
-    playBell("birds").catch((error) => {
+    playBell(sound === "insects" ? "insects" : "birds").catch((error) => {
       if (error.name === "AbortError") return;
       stopBell();
       $("ringNote").hidden = false;
     });
   };
-  if (sound !== "voice" && sound !== "silent") return birds();
+  if (sound !== "voice" && sound !== "silent") return nature();
   ringing = true;
   silentRing = sound === "silent";
   renderVolume();
   ringTimer = setTimeout(() => $("ringDialog").close(), RING_TIME);
-  if (sound === "voice") speak([spoken, text].filter(Boolean).join("，"), birds);
+  if (sound === "voice") speak([spoken, text].filter(Boolean).join("，"), nature);
 }
 function ringAlarm(alarm) {
   const [hour, minute] = alarm.time.split(":").map(Number);
@@ -844,14 +848,14 @@ function checkAlarms(now) {
   const from = checkedMinute && minute - checkedMinute <= 3 && minute > checkedMinute ? checkedMinute + 1 : minute;
   const first = !checkedMinute;
   checkedMinute = minute;
-  if (first || ringing) return; // 剛打開網頁的那一分鐘不響
+  if (first) return; // 剛打開網頁的那一分鐘不響
   for (let m = from; m <= minute; m++) {
     const at = new Date(m * 60000);
     const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
     const alarm = state.alarms.find((a) => a.on && a.time === time);
     if (alarm) return ringAlarm(alarm);
     const chime = state.chime === "2" || (state.chime === "1" && at.getHours() >= 7 && at.getHours() <= 22);
-    if (chime && at.getMinutes() === 0) return void playBell("birds-short").catch(stopBell);
+    if (chime && !ringing && at.getMinutes() === 0) return void playBell("birds-short").catch(stopBell);
   }
 }
 
@@ -938,7 +942,7 @@ function renderAlarmCards() {
     ),
   );
 }
-const ALARM_SOUNDS = { birds: "鳥叫", voice: "語音唸出", silent: "靜音，只顯示文字" };
+const ALARM_SOUNDS = { birds: "鳥叫", insects: "蟲鳴", voice: "語音唸出", silent: "靜音，只顯示文字" };
 function alarmForm(alarm, i) {
   const label = `第 ${i + 1} 組鬧鐘的`;
   const time = el("input", { type: "time", value: alarm.time, "aria-label": `${label}時間` });
@@ -995,14 +999,19 @@ $("keepAwake").onchange = (e) => {
   state.keepAwake = e.target.checked;
   alarmsChanged();
 };
-$("tryAlarm").onclick = () => {
-  if (ringing) return stopBell();
-  $("tryAlarm").textContent = "停止試聽";
-  playBell("birds-short").catch(stopBell);
-};
-$("alarmsDialog").onclose = () => ringing && !$("ringDialog").open && stopBell();
-// 關閉事件會晚一點才到，那時可能已經換下一次響鈴，所以要確認視窗真的關著
-$("ringDialog").onclose = () => ringing && !$("ringDialog").open && stopBell();
+for (const button of document.querySelectorAll("[data-try]")) {
+  button.onclick = () => {
+    const again = trying && button.textContent === "停止試聽";
+    stopBell();
+    if (again) return;
+    trying = true;
+    button.textContent = "停止試聽";
+    playBell(`${button.dataset.try}-short`).catch((error) => error.name !== "AbortError" && stopBell());
+  };
+}
+// 關閉事件會晚一點才到，那時可能已經換成別的聲音，所以各視窗只停自己的聲音
+$("alarmsDialog").onclose = () => trying && !$("alarmsDialog").open && stopBell();
+$("ringDialog").onclose = () => ringing && !trying && !$("ringDialog").open && stopBell();
 $("ringStop").onclick = () => {
   stopBell();
   $("ringDialog").close();
@@ -1061,7 +1070,7 @@ function checkTimer() {
   if (late > 3 * 60000) return setTimer(null); // 網頁關閉期間早已結束，不再補響
   if (late >= 0 && !ringing) {
     setTimer(null);
-    return ring("時間到");
+    return ring("時間到", { sound: state.timerSound });
   }
   renderTimer();
 }
@@ -1077,6 +1086,11 @@ $("timerGo").onclick = () => {
   setTimer(state.timer.end ? { left: Math.max(1000, timerMs()) } : { end: Date.now() + timerMs() });
 };
 $("timerReset").onclick = () => setTimer(null);
+$("timerSound").querySelector(`[value="${state.timerSound}"]`).checked = true;
+$("timerSound").onchange = (e) => {
+  state.timerSound = e.target.value;
+  save();
+};
 $("openTimer").onclick = () => {
   renderTimer();
   $("timerDialog").showModal();

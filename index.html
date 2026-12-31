@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0.5.0">
+<link rel="stylesheet" href="style.css?v=0.6.0">
 </head>
 <body>
 <main class="board">
@@ -18,7 +18,10 @@
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
-    <p class="version">v0.5.0<br>網路收音機</p>
+    <div class="version">
+      <p>v0.6.0 網路收音機</p>
+      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
+    </div>
   </header>
 
   <section class="now" aria-label="現在時間">
@@ -85,10 +88,6 @@
     </div>
     <div id="forecast" class="forecast" aria-live="polite"></div>
   </section>
-
-  <footer class="foot">
-    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
-  </footer>
 </main>
 
 <dialog id="stationsDialog" aria-labelledby="stationsTitle">
@@ -160,7 +159,10 @@
     <label>整點報時<select id="chime"><option value="0">關</option><option value="1">7–22 時</option><option value="2">全天</option></select></label>
     <label>鬧鐘音量 <span id="alarmVolumeText"></span><input id="alarmVolume" type="range" min="10" max="100" step="5"></label>
     <label class="check"><input id="keepAwake" type="checkbox">鬧鐘開啟時，保持螢幕不關閉</label>
-    <button id="tryAlarm" class="box" type="button">試聽鳥叫</button>
+    <div class="form-row">
+      <button class="box" type="button" data-try="birds">試聽鳥叫</button>
+      <button class="box" type="button" data-try="insects">試聽蟲鳴</button>
+    </div>
     <p class="note">每天響一分鐘，響完電台會繼續播放。語音由裝置內建的中文語音唸出，沒有中文語音時改用鳥叫。這個網頁必須開著，裝置也不能休眠，鬧鐘才會響。重新開啟網頁後，請先在畫面上點一下，瀏覽器才允許發出聲音。</p>
   </div>
 </dialog>
@@ -173,7 +175,12 @@
     <button id="timerReset" class="box" type="button">歸零</button>
     <button id="timerGo" class="box solid" type="button"></button>
   </div>
-  <p class="note">時間到會響鳥叫聲一分鐘，音量和鬧鐘相同。這個網頁必須開著才會響。</p>
+  <fieldset id="timerSound" class="sound-pick">
+    <legend>時間到的聲音</legend>
+    <label><input type="radio" name="timerSound" value="birds"><span>鳥叫</span></label>
+    <label><input type="radio" name="timerSound" value="insects"><span>蟲鳴</span></label>
+  </fieldset>
+  <p class="note">時間到會響一分鐘，音量和鬧鐘相同。這個網頁必須開著才會響。</p>
 </dialog>
 
 <dialog id="ringDialog" class="ring" aria-labelledby="ringTime">
@@ -192,10 +199,10 @@
   </div>
 </dialog>
 
-<script src="data/towns.js?v=0.5.0"></script>
-<script src="data/map.js?v=0.5.0"></script>
-<script src="data/stations.js?v=0.5.0"></script>
-<script src="map.js?v=0.5.0"></script>
-<script src="app.js?v=0.5.0"></script>
+<script src="data/towns.js?v=0.6.0"></script>
+<script src="data/map.js?v=0.6.0"></script>
+<script src="data/stations.js?v=0.6.0"></script>
+<script src="map.js?v=0.6.0"></script>
+<script src="app.js?v=0.6.0"></script>
 </body>
 </html>

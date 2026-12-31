@@ -196,13 +196,13 @@ svg { fill: currentColor; display: block; }
 :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
 
 /*
- * 版面照設計圖固定排列（900 × 1120，下方再加一列授權標章，共 1170），只整體等比例縮放。
+ * 版面照設計圖（900 × 1120）固定排列，只整體等比例縮放。
  * --u 是設計圖上的 1px：寬高都放得下為準；太矮的視窗縮到 0.42 為止，改用捲動。
  */
 .board {
-  --u: min(100vw / 900, max(100dvh / 1170, .42px));
+  --u: min(100vw / 900, max(100dvh / 1120, .42px));
   width: calc(800 * var(--u));
-  height: calc(1170 * var(--u));
+  height: calc(1120 * var(--u));
   margin: 0 auto;
   font-size: calc(28 * var(--u));
   line-height: 1.2;
@@ -219,7 +219,7 @@ svg { fill: currentColor; display: block; }
 .board .box:hover, .days button:hover { background: var(--hover); }
 
 /* 每一區的底色延伸到視窗兩側 */
-.top, .now, .calendar, .radio, .weather, .foot {
+.top, .now, .calendar, .radio, .weather {
   background: var(--band);
   box-shadow: 0 0 0 100vmax var(--band);
   clip-path: inset(0 -100vmax);
@@ -228,7 +228,7 @@ svg { fill: currentColor; display: block; }
 .now { --band: var(--now); }
 .calendar { --band: var(--cal); }
 .radio { --band: var(--radio); }
-.weather, .foot { --band: var(--wx); }
+.weather { --band: var(--wx); }
 
 /* 抬頭 */
 .top {
@@ -257,7 +257,9 @@ svg { fill: currentColor; display: block; }
   border-radius: calc(8 * var(--u));
 }
 .theme-button svg { width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
-.version { position: absolute; right: 0; top: calc(15 * var(--u)); font-size: calc(18 * var(--u)); line-height: 1.45; text-align: right; }
+.version { position: absolute; right: 0; top: calc(10 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.4; text-align: right; }
+.version a { display: inline-block; }
+.version img { display: block; width: auto; height: calc(32 * var(--u)); }
 
 /* 時鐘 */
 .now { position: relative; height: calc(198 * var(--u)); border-bottom: max(1px, calc(1.5 * var(--u))) solid var(--accent); }
@@ -389,11 +391,6 @@ svg { fill: currentColor; display: block; }
 .forecast .msg { grid-column: 1 / -1; align-self: center; text-align: center; }
 .msg .box { margin-left: calc(10 * var(--u)); }
 
-/* 授權標章 */
-.foot { padding-top: calc(12 * var(--u)); }
-.foot a { display: inline-block; }
-.foot img { display: block; width: auto; height: calc(34 * var(--u)); }
-
 /* 對話框：固定大小，不跟著版面縮放，手機上才好點 */
 dialog .box {
   min-height: 48px;
@@ -467,6 +464,13 @@ dialog input, dialog select {
 .timer-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 14px 0; }
 .timer-actions .box { min-height: 60px; font-size: 22px; }
 .timer-actions [aria-disabled="true"] { opacity: .4; cursor: default; }
+.sound-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; padding: 0; border: 0; }
+.sound-pick legend { padding: 0 0 6px; }
+.sound-pick label { position: relative; }
+.sound-pick input { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
+.sound-pick span { display: grid; place-items: center; min-height: 48px; border: 1.5px solid var(--accent); border-radius: 7px; }
+.sound-pick input:checked + span { background: var(--accent); color: var(--accent-ink); }
+.sound-pick input:focus-visible + span { outline: 3px solid #1a73e8; outline-offset: 2px; }
 .ring[open] { display: grid; justify-items: center; gap: 16px; width: min(440px, calc(100vw - 24px)); padding: 32px 20px; text-align: center; }
 #ringIcon { color: var(--red); }
 #ringIcon svg { width: 120px; height: 120px; }
