@@ -8,19 +8,18 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0.9.0">
+<link rel="stylesheet" href="style.css?v=0.10.0">
 </head>
 <body>
 <main class="board">
   <header class="top">
     <button id="openTheme" class="theme-button" type="button" aria-label="版面配色" title="版面配色"></button>
-    <button id="openAvatar" class="avatar" type="button" aria-label="更換公仔圖" title="更換公仔圖"><img id="avatar" src="avatar.png" alt=""></button>
     <h1 class="title">
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.9.0 網路收音機</p>
+      <p>v0.10.0 網路收音機</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -34,7 +33,10 @@
     <div class="lunar">
       <p><small>農曆</small> <span id="lunarMonth"></span></p>
       <p id="lunarDay" class="lunar-day"></p>
-      <p id="ampm" class="ampm" hidden></p>
+      <div class="mood-row">
+        <p id="ampm" class="ampm" hidden></p>
+        <button id="openMood" class="mood" type="button"></button>
+      </div>
     </div>
   </section>
 
@@ -150,16 +152,10 @@
   <div id="eventList"></div>
 </dialog>
 
-<dialog id="avatarDialog" aria-labelledby="avatarTitle">
-  <div class="dlg-head"><h2 id="avatarTitle">公仔圖</h2><button class="box" type="button" data-close>關閉</button></div>
-  <img id="avatarPreview" class="avatar-preview" src="avatar.png" alt="目前的公仔圖">
-  <input id="avatarFile" type="file" accept="image/gif,image/png,image/webp,image/jpeg" aria-label="選擇公仔圖" hidden>
-  <p id="avatarError" class="error" role="alert"></p>
-  <div class="try-pair">
-    <button id="avatarPick" class="box solid" type="button">選擇 GIF／PNG</button>
-    <button id="avatarReset" class="box" type="button">恢復內建圖</button>
-  </div>
-  <p class="note">圖片只存在這台裝置的瀏覽器裡，不會上傳。</p>
+<dialog id="moodDialog" aria-labelledby="moodTitle">
+  <div class="dlg-head"><h2 id="moodTitle">今日心情</h2><button class="box" type="button" data-close>關閉</button></div>
+  <div id="moods" class="themes moods"></div>
+  <p class="note">每天重新選一次。再點一下選到的心情可以取消。</p>
 </dialog>
 
 <dialog id="themeDialog" aria-labelledby="themeTitle">
@@ -222,11 +218,11 @@
   </div>
 </dialog>
 
-<script src="data/towns.js?v=0.9.0"></script>
-<script src="data/map.js?v=0.9.0"></script>
-<script src="data/stations.js?v=0.9.0"></script>
-<script src="data/countries.js?v=0.9.0"></script>
-<script src="map.js?v=0.9.0"></script>
-<script src="app.js?v=0.9.0"></script>
+<script src="data/towns.js?v=0.10.0"></script>
+<script src="data/map.js?v=0.10.0"></script>
+<script src="data/stations.js?v=0.10.0"></script>
+<script src="data/countries.js?v=0.10.0"></script>
+<script src="map.js?v=0.10.0"></script>
+<script src="app.js?v=0.10.0"></script>
 </body>
 </html>

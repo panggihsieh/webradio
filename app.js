@@ -49,6 +49,7 @@ const state = {
   chime: "0", // 整點報時：0 關、1 只在 7–22 時、2 全天
   keepAwake: true,
   timerSound: "birds",
+  mood: null, // 今日心情 { date: "YYYY-MM-DD", id }
   timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready
   forecast: null, // { place, at, daily }
 };
@@ -139,11 +140,53 @@ function tick(force) {
     const l = lunar(now);
     $("lunarMonth").textContent = l.month;
     $("lunarDay").textContent = `${l.day}日`;
+    renderMood();
     if (followToday) showToday();
     else renderCalendar();
     loadForecast();
   }
 }
+
+/* ---------- 今日心情 ---------- */
+
+const EYES = '<path d="M9 9.500v.9M15 9.500v.9"/>';
+const CLOSED_EYES = '<path d="M7.600 10.300q1.400-1.500 2.800 0M13.600 10.300q1.400-1.500 2.800 0"/>';
+// [代號, 名稱, 臉的線條]
+const MOODS = [
+  ["happy", "開心", `${EYES}<path d="M8 14q4 4 8 0"/>`],
+  ["laugh", "大笑", `${CLOSED_EYES}<path d="M7.500 13.500h9q-.6 4.500-4.500 4.500t-4.500-4.500z"/>`],
+  ["love", "幸福", '<path fill="currentColor" stroke-width=".6" d="M8.700 11.700L6.900 9.900a1.150 1.150 0 0 1 1.800-1.400 1.150 1.150 0 0 1 1.800 1.400zM15.300 11.700l-1.800-1.800a1.150 1.150 0 0 1 1.800-1.400 1.150 1.150 0 0 1 1.800 1.400z"/><path d="M8 14.300q4 4 8 0"/>'],
+  ["calm", "平靜", `${EYES}<path d="M8.500 15h7"/>`],
+  ["tired", "疲累", '<path d="M7.500 10h3M13.500 10h3"/><path d="M9.500 16q2.500-2 5 0"/>'],
+  ["sad", "難過", `${EYES}<path d="M8.500 16.500q3.500-3.500 7 0"/><path fill="currentColor" stroke-width=".6" d="M16.800 11.800q1.500 2 0 2.700-1.500-.7 0-2.700z"/>`],
+  ["angry", "生氣", '<path d="M7.300 8.300l3 1.500M16.700 8.300l-3 1.500M9.300 11v.5M14.700 11v.5M8.500 16.500q3.500-3 7 0"/>'],
+  ["sick", "不舒服", '<path d="M7.700 9l2.300 1.200-2.300 1.200M16.300 9L14 10.200l2.300 1.200M8 15.800q1.300-1.600 2.700 0t2.700 0 2.600 0"/>'],
+];
+const moodFace = (lines) => svg(stroke(`<circle cx="12" cy="12" r="9.500"/>${lines}`));
+function renderMood() {
+  const id = state.mood?.date === dateKey(new Date()) ? state.mood.id : null;
+  const [, name, lines] = MOODS.find((m) => m[0] === id) || MOODS[0];
+  $("openMood").replaceChildren(moodFace(lines));
+  $("openMood").classList.toggle("unset", !id);
+  $("openMood").title = id ? `今日心情：${name}` : "選擇今日心情";
+  $("openMood").setAttribute("aria-label", $("openMood").title);
+  for (const button of $("moods").children) button.setAttribute("aria-pressed", button.dataset.id === id);
+}
+$("moods").append(
+  ...MOODS.map(([id, name, lines]) => {
+    const button = el("button", { type: "button" }, el("span", {}, moodFace(lines)), name);
+    button.dataset.id = id;
+    button.onclick = () => {
+      const chosen = button.getAttribute("aria-pressed") === "true";
+      state.mood = chosen ? null : { date: dateKey(new Date()), id };
+      save();
+      renderMood();
+      $("moodDialog").close();
+    };
+    return button;
+  }),
+);
+$("openMood").onclick = () => $("moodDialog").showModal();
 
 /* ---------- 月曆 ---------- */
 
@@ -524,8 +567,8 @@ function renderStations() {
   if (!openGroup && !query) {
     $("stationList").className = "group-cards";
     $("stationList").replaceChildren(
-      ...Object.entries(groups).map(([group, list]) => groupCard(group, list, current)),
       el("button", { type: "button", className: "group-card", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
+      ...Object.entries(groups).map(([group, list]) => groupCard(group, list, current)),
     );
     return;
   }
@@ -1308,67 +1351,7 @@ for (const dialog of document.querySelectorAll("dialog")) {
   dialog.addEventListener("click", (e) => e.target === dialog && e.offsetY < 0 && dialog.close());
 }
 
-/* ---------- 公仔圖 ---------- */
-
-// 圖片放在瀏覽器的 Cache，容量比 localStorage 大，GIF 才存得下
-const AVATAR_CACHE = "webradio-avatar";
-const AVATAR_KEY = "my-avatar";
-const AVATAR_MAX = 20 * 1024 * 1024;
-let avatarUrl = "";
-function showAvatar(blob) {
-  if (avatarUrl) URL.revokeObjectURL(avatarUrl);
-  avatarUrl = blob ? URL.createObjectURL(blob) : "";
-  $("avatar").src = $("avatarPreview").src = avatarUrl || "avatar.png";
-}
-async function loadAvatar() {
-  try {
-    const cache = await caches.open(AVATAR_CACHE);
-    const stored = await cache.match(AVATAR_KEY);
-    if (stored) showAvatar(await stored.blob());
-  } catch {
-    // 無痕模式等情況不能存取時，用內建圖
-  }
-}
-async function setAvatar(file) {
-  $("avatarError").textContent = "";
-  if (file.size > AVATAR_MAX) return ($("avatarError").textContent = "圖片太大，請選 20 MB 以內的檔案。");
-  const test = new Image();
-  const url = URL.createObjectURL(file);
-  try {
-    test.src = url;
-    await test.decode();
-  } catch {
-    return ($("avatarError").textContent = "這個檔案打不開，請選 GIF、PNG、WebP 或 JPG 圖片。");
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-  showAvatar(file);
-  try {
-    const cache = await caches.open(AVATAR_CACHE);
-    await cache.put(AVATAR_KEY, new Response(file, { headers: { "Content-Type": file.type } }));
-  } catch {
-    $("avatarError").textContent = "圖片已換上，但瀏覽器存不下，重新整理後會變回原本的圖。";
-  }
-}
-$("openAvatar").onclick = () => {
-  $("avatarError").textContent = "";
-  $("avatarDialog").showModal();
-};
-$("avatarPick").onclick = () => $("avatarFile").click();
-$("avatarFile").onchange = (e) => {
-  const [file] = e.target.files;
-  e.target.value = "";
-  if (file) setAvatar(file);
-};
-$("avatarReset").onclick = () => {
-  $("avatarError").textContent = "";
-  showAvatar(null);
-  globalThis.caches?.delete(AVATAR_CACHE);
-};
-
 /* ---------- 啟動 ---------- */
-
-loadAvatar();
 
 applyTheme();
 renderTitle();
