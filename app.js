@@ -15,13 +15,13 @@ function el(tag, props = {}, ...children) {
 
 /* ---------- 本機儲存 ---------- */
 
-const STORE_KEY = "webradio";
+const STORE_KEY = "webradio-dashboard";
 const state = {
   title: "大南五甲邦基師",
   hours: "24",
-  theme: "light",
+  theme: "mono",
   county: "嘉義縣",
-  town: "太保市",
+  town: "梅山鄉",
   volume: 55,
   muted: false,
   station: null, // 目前電台的網址
@@ -529,7 +529,7 @@ async function loadForecast(force) {
   }
 }
 function renderPlace() {
-  $("openMap").textContent = `${state.county} ${state.town} ▾ 四日預報`;
+  $("openMap").textContent = `${state.county}${state.town} ▾ 四日預報`;
 }
 
 let map = null;
@@ -577,7 +577,7 @@ $("townForm").onsubmit = (e) => {
 };
 if (!TOWNS[state.county]?.some(([name]) => name === state.town)) {
   state.county = "嘉義縣";
-  state.town = "太保市";
+  state.town = "梅山鄉";
 }
 
 /* ---------- 行程 ---------- */
@@ -637,24 +637,60 @@ $("eventForm").onsubmit = (e) => {
 
 /* ---------- 設定 ---------- */
 
-const darkQuery = matchMedia("(prefers-color-scheme: dark)");
-function applyTheme() {
-  const root = document.documentElement;
-  root.dataset.theme = state.theme === "auto" ? (darkQuery.matches ? "dark" : "light") : state.theme;
-  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--top").trim();
+const stroke = (paths) => `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
+const PALETTE_ICON = stroke(
+  '<path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.700-2.200-.4-1.500.5-2.800 2.200-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/>',
+) + '<circle cx="7.500" cy="12" r="1.400"/><circle cx="10" cy="7.700" r="1.400"/><circle cx="15" cy="7.900" r="1.400"/>';
+// [代號, 名稱, 圖示顏色, 底色, 圖示]
+const THEMES = [
+  ["mono", "黑白", "#111111", "#ffffff", stroke('<rect x="5" y="2.500" width="14" height="19" rx="2"/><path d="M8.500 7h7M8.500 10.500h7M8.500 14h4.500"/>')],
+  ["light", "晨光", "#ffdf87", "#0e5a6b", stroke('<path d="M3 18h18M6.500 18a5.500 5.500 0 0 1 11 0M12 5v3.500M4.500 9.500l2 2M19.500 9.500l-2 2"/>')],
+  ["dark", "夜晚", "#ffd166", "#0b4553", '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>'],
+  ["pink", "粉紅蝴蝶結", "#d6143c", "#ffd3e1", '<path d="M10.300 10.200C8 7.500 4.500 6 3 7c-1.300 1-1.300 9 0 10 1.500 1 5-.5 7.300-3.200zM13.700 10.200C16 7.500 19.500 6 21 7c1.300 1 1.300 9 0 10-1.500 1-5-.5-7.300-3.200z"/><circle cx="12" cy="12" r="2.600"/>'],
+  ["showa", "昭和童趣", "#cf2f1b", "#ffe27a", '<path d="M11 13h2v9h-2zM12 21c-3 0-5-1.500-5.500-4 3 0 5 1.500 5.500 4zM12 21c3 0 5-1.500 5.500-4-3 0-5 1.500-5.500 4z"/><path d="M6 3.500l3.200 2.700L12 2l2.800 4.200L18 3.500V9a6 6 0 0 1-12 0z"/>'],
+  ["scifi", "科幻霓虹", "#22e6ff", "#0a1030", stroke('<path d="M12 2.500c3.500 2.500 4.500 6.500 4.500 10.500l-2 3h-5l-2-3c0-4 1-8 4.500-10.500zM7.500 12L4 15.500V19l5-3M16.500 12l3.500 3.500V19l-5-3M12 18.500V22"/><circle cx="12" cy="9.500" r="1.800"/>')],
+];
+function svg(paths) {
+  const holder = el("span");
+  holder.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+  return holder.firstChild;
 }
-darkQuery.onchange = applyTheme;
+function applyTheme() {
+  if (!THEMES.some(([id]) => id === state.theme)) state.theme = "mono";
+  const root = document.documentElement;
+  root.dataset.theme = state.theme;
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--top").trim();
+  for (const button of $("themes").children) button.setAttribute("aria-pressed", button.dataset.id === state.theme);
+}
+$("openTheme").append(svg(PALETTE_ICON));
+$("themes").append(
+  ...THEMES.map(([id, name, color, background, paths]) => {
+    const tile = el("span", {}, svg(paths));
+    tile.style.color = color;
+    tile.style.background = background;
+    const button = el(
+      "button",
+      {
+        type: "button",
+        onclick: () => {
+          state.theme = id;
+          save();
+          applyTheme();
+        },
+      },
+      tile,
+      name,
+    );
+    button.dataset.id = id;
+    return button;
+  }),
+);
+$("openTheme").onclick = () => $("themeDialog").showModal();
 $("setHours").value = state.hours;
-$("setTheme").value = state.theme;
 $("setHours").onchange = (e) => {
   state.hours = e.target.value;
   save();
   tick(true);
-};
-$("setTheme").onchange = (e) => {
-  state.theme = e.target.value;
-  save();
-  applyTheme();
 };
 $("openSettings").onclick = () => $("settingsDialog").showModal();
 

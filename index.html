@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-theme="mono">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>網路收音機</title>
 <meta name="description" content="時鐘、農曆、月曆、網路電台與全台鄉鎮天氣">
-<meta name="theme-color" content="#0e5a6b">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
@@ -13,6 +13,7 @@
 <body>
 <main class="board">
   <header class="top">
+    <button id="openTheme" class="theme-button" type="button" aria-label="版面配色" title="版面配色"></button>
     <h1 class="title">
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
@@ -127,18 +128,15 @@
   <div id="eventList"></div>
 </dialog>
 
+<dialog id="themeDialog" aria-labelledby="themeTitle">
+  <div class="dlg-head"><h2 id="themeTitle">版面配色</h2><button class="box" type="button" data-close>關閉</button></div>
+  <div id="themes" class="themes"></div>
+</dialog>
+
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
   <div class="dlg-head"><h2 id="settingsTitle">設定</h2><button class="box" type="button" data-close>關閉</button></div>
   <div class="form">
     <label>時間格式<select id="setHours"><option value="24">24 小時制</option><option value="12">12 小時制</option></select></label>
-    <label>配色主題<select id="setTheme">
-      <option value="light">晨光（預設）</option>
-      <option value="dark">夜晚</option>
-      <option value="pink">粉紅蝴蝶結</option>
-      <option value="showa">昭和童趣</option>
-      <option value="scifi">科幻霓虹</option>
-      <option value="auto">跟隨系統（晨光／夜晚）</option>
-    </select></label>
     <p class="note">標題、電台、行程與設定都只存在這台裝置的瀏覽器裡。清除瀏覽資料時會一併刪除。</p>
   </div>
 </dialog>

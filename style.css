@@ -1,4 +1,37 @@
+/* 黑白（預設） */
 :root {
+  --bg: #ffffff;
+  --ink: #000000;
+  --hover: #dcdcdc;
+  --accent: #111111;
+  --accent-ink: #ffffff;
+  --red: #000000;
+  --green: #000000;
+  --blue: #000000;
+  --icon: #000000;
+  --error: #b3261e;
+  --top: #ffffff;
+  --top-ink: #000000;
+  --top-line: #000000;
+  --now: #ffffff;
+  --card: #111111;
+  --card-ink: #ffffff;
+  --cal: #ffffff;
+  --radio: #ffffff;
+  --wx: #ffffff;
+  --wx-today: #dcdcdc;
+  --wx-line: #000000;
+  /* 3D 地圖：北、中、南、東、離島、界線 */
+  --north: #f2f2f2;
+  --central: #d9d9d9;
+  --south: #f2f2f2;
+  --east: #c4c4c4;
+  --islands: #e6e6e6;
+  --border: #222222;
+  color-scheme: light;
+}
+/* 晨光 */
+:root[data-theme="light"] {
   --bg: #ffffff;
   --ink: #16303b;
   --hover: #d5eaed;
@@ -9,6 +42,7 @@
   --blue: #1b5cab;
   --error: #b3261e;
   --top: #0e5a6b;
+  --top-ink: #ffffff;
   --now: #dcf0f0;
   --card: #123f52;
   --card-ink: #ffdf87;
@@ -18,7 +52,6 @@
   --wx-today: #ffffff;
   --wx-line: #7fa6d6;
   --top-line: #ffdf87;
-  /* 3D 地圖：北、中、南、東、離島、界線 */
   --north: #8fcfe0;
   --central: #f5cf6b;
   --south: #f3a283;
@@ -27,6 +60,7 @@
   --border: #2f5563;
   color-scheme: light;
 }
+/* 夜晚 */
 :root[data-theme="dark"] {
   --bg: #14212a;
   --ink: #e8f1f2;
@@ -38,6 +72,7 @@
   --blue: #8dbcf7;
   --error: #ff9d92;
   --top: #0b4553;
+  --top-ink: #ffffff;
   --now: #0e2c36;
   --card: #ffd166;
   --card-ink: #14303c;
@@ -57,6 +92,9 @@
 }
 /* 粉紅蝴蝶結 */
 :root[data-theme="pink"] {
+  --bg: #ffffff;
+  --accent-ink: #ffffff;
+  --wx-today: #ffffff;
   --ink: #5a1f36;
   --hover: #ffdce8;
   --accent: #c2255c;
@@ -64,6 +102,7 @@
   --green: #1f7a57;
   --blue: #2f62b5;
   --top: #d6336c;
+  --top-ink: #ffffff;
   --top-line: #ffffff;
   --now: #ffe3ec;
   --card: #d6143c;
@@ -81,6 +120,7 @@
 }
 /* 昭和童趣 */
 :root[data-theme="showa"] {
+  --accent-ink: #ffffff;
   --bg: #fffdf5;
   --ink: #4a2a12;
   --hover: #ffe9a8;
@@ -89,6 +129,7 @@
   --green: #217a3c;
   --blue: #1c5fa8;
   --top: #cf2f1b;
+  --top-ink: #ffffff;
   --top-line: #f7c600;
   --now: #cdeafa;
   --card: #f7c600;
@@ -117,6 +158,7 @@
   --blue: #8ab2ff;
   --error: #ff9ab0;
   --top: #070b1d;
+  --top-ink: #ffffff;
   --top-line: #22e6ff;
   --now: #0a1030;
   --card: #111d4d;
@@ -173,7 +215,7 @@ svg { fill: currentColor; display: block; }
   background: var(--bg);
   white-space: nowrap;
 }
-.title button:hover { background: rgb(255 255 255 / .18); }
+.title button:hover, .theme-button:hover { background: rgb(128 128 128 / .3); }
 .board .box:hover, .days button:hover { background: var(--hover); }
 
 /* 每一區的底色延伸到視窗兩側 */
@@ -182,7 +224,7 @@ svg { fill: currentColor; display: block; }
   box-shadow: 0 0 0 100vmax var(--band);
   clip-path: inset(0 -100vmax);
 }
-.top { --band: var(--top); color: #fff; }
+.top { --band: var(--top); color: var(--top-ink); }
 .now { --band: var(--now); }
 .calendar { --band: var(--cal); }
 .radio { --band: var(--radio); }
@@ -204,6 +246,17 @@ svg { fill: currentColor; display: block; }
 }
 .title button, .title input { height: calc(56 * var(--u)); padding: 0 calc(8 * var(--u)); border-radius: calc(6 * var(--u)); white-space: nowrap; }
 .title input { width: calc(560 * var(--u)); text-align: center; color: var(--ink); background: var(--bg); border: max(1px, calc(1.5 * var(--u))) solid var(--ink); }
+.theme-button {
+  position: absolute;
+  left: 0;
+  top: calc(11 * var(--u));
+  display: grid;
+  place-items: center;
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+  border-radius: calc(8 * var(--u));
+}
+.theme-button svg { width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
 .version { position: absolute; right: 0; top: calc(15 * var(--u)); font-size: calc(18 * var(--u)); line-height: 1.45; text-align: right; }
 
 /* 時鐘 */
@@ -317,6 +370,9 @@ svg { fill: currentColor; display: block; }
 .day svg { width: calc(40 * var(--u)); height: calc(40 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .day .temp { font-size: calc(35 * var(--u)); font-weight: 700; gap: calc(2 * var(--u)); }
 .day .temp svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+/* 黑白主題的天氣圖示和音波也是黑色 */
+[data-theme="mono"] .day svg { color: var(--icon); }
+[data-theme="mono"] .bars i { background: var(--ink); }
 .temp svg, .high { color: var(--red); }
 .low { color: var(--blue); }
 .i-sun { color: #d97a00; }
@@ -376,6 +432,22 @@ dialog input, dialog select {
   padding: 14px 0 20px;
   background: var(--bg);
 }
+
+/* 版面配色：每個主題一個圖示，底色就是那個主題的顏色 */
+#themeDialog { width: min(420px, calc(100vw - 24px)); }
+.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-top: 6px; }
+.themes button { display: grid; justify-items: center; gap: 6px; padding: 8px 4px; border-radius: 10px; font-size: 15px; }
+.themes button:hover { background: var(--hover); }
+.themes button > span {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1.5px solid var(--accent);
+  border-radius: 16px;
+}
+.themes svg { width: 44px; height: 44px; }
+.themes [aria-pressed="true"] { outline: 3px solid var(--accent); font-weight: 700; }
 
 /* 選鄉鎮 */
 #mapDialog { width: min(760px, calc(100vw - 24px)); }
