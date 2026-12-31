@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0.3.0">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 </head>
 <body>
 <main class="board">
@@ -18,7 +18,7 @@
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
-    <p class="version">v0.3.0<br>網路收音機</p>
+    <p class="version">v0.4.0<br>網路收音機</p>
   </header>
 
   <section class="now" aria-label="現在時間">
@@ -110,11 +110,18 @@
 </dialog>
 
 <dialog id="townDialog" aria-labelledby="townTitle">
-  <form id="townForm">
-    <div class="dlg-head"><h2 id="townTitle"></h2></div>
-    <div id="townList" class="towns"></div>
+  <div class="dlg-head"><h2 id="townTitle"></h2><button class="box" type="button" data-close>返回地圖</button></div>
+  <div id="townList" class="towns"></div>
+</dialog>
+
+<dialog id="placeDialog" aria-labelledby="placeTitle">
+  <form id="placeForm">
+    <div class="dlg-head"><h2 id="placeTitle"></h2></div>
+    <input id="placeSearch" type="search" placeholder="搜尋地點" aria-label="搜尋地點" autocomplete="off">
+    <div id="placeList" class="towns"></div>
+    <p class="note">地點資料：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 貢獻者</a></p>
     <div class="dlg-foot">
-      <button class="box" type="button" data-close>返回地圖</button>
+      <button class="box" type="button" data-close>返回</button>
       <button class="box solid" type="submit">確認</button>
     </div>
   </form>
@@ -156,19 +163,11 @@
 
 <dialog id="timerDialog" aria-labelledby="timerTitle">
   <div class="dlg-head"><h2 id="timerTitle">倒數計時器</h2><button class="box" type="button" data-close>關閉</button></div>
-  <div id="timerRunning" class="timer-running" hidden>
-    <p id="timerLeft" role="timer"></p>
-    <div>
-      <button id="timerPause" class="box solid" type="button"></button>
-      <button id="timerCancel" class="box" type="button">取消</button>
-    </div>
-  </div>
-  <div id="timerSetup">
-    <div id="timerPresets" class="timer-presets"></div>
-    <form id="timerForm" class="timer-form">
-      <label>自訂分鐘<input id="timerMinutes" type="number" inputmode="numeric" min="1" max="600" step="1" required></label>
-      <button class="box solid" type="submit">開始</button>
-    </form>
+  <p id="timerLeft" role="timer"></p>
+  <div id="timerAdd" class="timer-add"></div>
+  <div class="timer-actions">
+    <button id="timerReset" class="box" type="button">歸零</button>
+    <button id="timerGo" class="box solid" type="button"></button>
   </div>
   <p class="note">時間到會響鳥叫聲一分鐘，音量和鬧鐘相同。這個網頁必須開著才會響。</p>
 </dialog>
@@ -188,10 +187,10 @@
   </div>
 </dialog>
 
-<script src="data/towns.js?v=0.3.0"></script>
-<script src="data/map.js?v=0.3.0"></script>
-<script src="data/stations.js?v=0.3.0"></script>
-<script src="map.js?v=0.3.0"></script>
-<script src="app.js?v=0.3.0"></script>
+<script src="data/towns.js?v=0.4.0"></script>
+<script src="data/map.js?v=0.4.0"></script>
+<script src="data/stations.js?v=0.4.0"></script>
+<script src="map.js?v=0.4.0"></script>
+<script src="app.js?v=0.4.0"></script>
 </body>
 </html>

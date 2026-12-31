@@ -450,16 +450,14 @@ dialog input, dialog select {
 .form .check { display: flex; align-items: center; gap: 10px; }
 .check input { width: 24px; min-height: 24px; flex: none; accent-color: var(--accent); }
 #alarmVolume { padding: 0; border: 0; accent-color: var(--accent); }
-.timer-running { text-align: center; padding: 10px 0 20px; }
-.timer-running > div { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
-.timer-running .box { min-width: 120px; }
-#timerLeft { font-size: clamp(60px, 18vw, 110px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
-.timer-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.timer-presets button { padding: 14px 4px; border: 2px solid var(--accent); border-radius: 12px; }
-.timer-presets button:hover { background: var(--hover); }
-.timer-presets strong { display: block; font-size: 38px; line-height: 1.1; }
-.timer-form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; margin: 16px 0; }
-.timer-form label { display: grid; gap: 4px; }
+#timerLeft { padding: 4px 0 14px; text-align: center; font-size: clamp(56px, 17vw, 110px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.timer-add { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.timer-add button { display: grid; justify-items: center; gap: 4px; padding: 12px 2px; border: 2px solid var(--accent); border-radius: 12px; font-weight: 700; white-space: nowrap; }
+.timer-add button:hover { background: var(--hover); }
+.timer-add svg { width: 52px; height: 52px; }
+.timer-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 14px 0; }
+.timer-actions .box { min-height: 60px; font-size: 22px; }
+.timer-actions [aria-disabled="true"] { opacity: .4; cursor: default; }
 .ring[open] { display: grid; justify-items: center; gap: 16px; width: min(440px, calc(100vw - 24px)); padding: 32px 20px; text-align: center; }
 #ringIcon { color: var(--red); }
 #ringIcon svg { width: 120px; height: 120px; }
@@ -500,7 +498,9 @@ dialog input, dialog select {
 }
 .map-labels button:hover { background: var(--bg); text-decoration: underline; }
 .map-labels .on, .map-labels .on:hover { background: var(--red); color: var(--bg); text-shadow: none; }
-#townDialog { padding-bottom: 0; }
+#placeDialog { padding-bottom: 0; }
+#placeList { margin: 12px 0; }
+#placeList .empty { grid-column: 1 / -1; }
 .towns { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .towns label { position: relative; cursor: pointer; }
 .towns input { position: absolute; inset: 0; width: 100%; min-height: 0; opacity: 0; cursor: pointer; }
@@ -511,10 +511,12 @@ dialog input, dialog select {
   border: 1.5px solid var(--accent);
   border-radius: 7px;
 }
+.towns span { padding: 4px; text-align: center; line-height: 1.2; }
 .towns span:hover { background: var(--hover); }
 .towns input:checked + span { background: var(--accent); color: var(--accent-ink); }
 .towns input:focus-visible + span { outline: 3px solid #1a73e8; outline-offset: 2px; }
 .towns .box { width: 100%; }
+.towns .box[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
 
 .form { display: grid; gap: 12px; padding: 6px 0 16px; }
 .form label { display: grid; gap: 4px; min-width: 0; }
@@ -559,6 +561,7 @@ summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
 .empty { padding: 14px 0; }
 
 @media (max-width: 480px) {
+  .timer-add { grid-template-columns: repeat(3, 1fr); }
   #alarmTimes { grid-template-columns: 1fr; }
   .group-cards { grid-template-columns: 1fr 1fr; }
   .group-card { min-height: 104px; padding: 10px; font-size: 20px; }

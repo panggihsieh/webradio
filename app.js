@@ -30,6 +30,7 @@ const state = {
   theme: "mono",
   county: "嘉義縣",
   town: "梅山鄉",
+  spot: null, // 鄉鎮內的地點 [名稱, 緯度, 經度]；null 表示整個鄉鎮
   volume: 55,
   muted: false,
   station: null, // 目前電台的網址
@@ -43,7 +44,7 @@ const state = {
   alarmVolume: 70,
   chime: "0", // 整點報時：0 關、1 只在 7–22 時、2 全天
   keepAwake: true,
-  timer: null, // 倒數中是 { end: 結束時刻 }，暫停時是 { left: 剩餘毫秒 }
+  timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready
   forecast: null, // { place, at, daily }
 };
 try {
@@ -553,14 +554,14 @@ function renderForecast({ daily }) {
 let forecastRequest = 0;
 async function loadForecast(force) {
   const id = ++forecastRequest;
-  const place = state.county + state.town;
+  const place = state.county + state.town + (state.spot?.[0] || "");
   const cached = state.forecast;
   const usable = cached?.place === place && cached.daily.time[0] === dateKey(new Date());
   if (usable) renderForecast(cached);
   else forecastMessage("讀取天氣中…");
   if (usable && !force && Date.now() - cached.at < 30 * 60000) return;
 
-  const [, lat, lon] = TOWNS[state.county].find(([name]) => name === state.town);
+  const [, lat, lon] = state.spot || TOWNS[state.county].find(([name]) => name === state.town);
   const query = new URLSearchParams({
     latitude: lat,
     longitude: lon,
@@ -581,25 +582,72 @@ async function loadForecast(force) {
   }
 }
 function renderPlace() {
-  $("openMap").textContent = `${state.county}${state.town} ▾ 四日預報`;
+  const place = state.spot ? state.town + state.spot[0] : state.county + state.town;
+  $("openMap").textContent = `${place} ▾ 四日預報`;
 }
 
 let map = null;
-let pickedCounty = "";
-function pickCounty(name) {
-  pickedCounty = name;
-  map?.select(name);
-  $("townTitle").textContent = `${name}：選擇鄉鎮市區`;
+let picked = { county: "", town: "", spots: [] };
+function pickCounty(county) {
+  picked.county = county;
+  map?.select(county);
+  $("townTitle").textContent = county;
   $("townList").replaceChildren(
-    ...TOWNS[name].map(([town]) => {
-      const checked = name === state.county && town === state.town;
-      const input = el("input", { type: "radio", name: "town", value: town, required: true, defaultChecked: checked });
-      return el("label", {}, input, el("span", { textContent: town }));
+    ...TOWNS[county].map(([town]) => {
+      const button = el("button", { type: "button", className: "box", textContent: town, onclick: () => pickTown(town) });
+      if (county === state.county && town === state.town) button.setAttribute("aria-current", "true");
+      return button;
     }),
   );
   $("townDialog").showModal();
-  $("townList").querySelector(":checked")?.scrollIntoView({ block: "center" });
+  $("townList").querySelector("[aria-current]")?.scrollIntoView({ block: "center" });
 }
+
+const spotFiles = {}; // 每個縣市的地點檔只下載一次
+function loadSpots(county) {
+  spotFiles[county] ??= fetch(`data/places/${Object.keys(TOWNS).indexOf(county)}.json`)
+    .then((response) => (response.ok ? response.json() : Promise.reject()))
+    .catch(() => {
+      delete spotFiles[county];
+      return {};
+    });
+  return spotFiles[county];
+}
+async function pickTown(town) {
+  const { county } = picked;
+  picked.town = town;
+  picked.spots = [];
+  $("placeTitle").textContent = `${town}：選擇地點`;
+  $("placeSearch").value = "";
+  $("placeSearch").hidden = true;
+  const here = county === state.county && town === state.town;
+  picked.choice = (here && state.spot?.[0]) || "";
+  renderSpots();
+  $("placeDialog").showModal();
+  const spots = (await loadSpots(county))[town] || [];
+  if (picked.county !== county || picked.town !== town) return;
+  picked.spots = spots;
+  $("placeSearch").hidden = !spots.length;
+  renderSpots();
+  $("placeList").querySelector(":checked")?.scrollIntoView({ block: "center" });
+}
+function renderSpots() {
+  const query = $("placeSearch").value.trim();
+  const option = (value, text) =>
+    el(
+      "label",
+      {},
+      el("input", { type: "radio", name: "spot", value, defaultChecked: value === picked.choice, onchange: () => (picked.choice = value) }),
+      el("span", { textContent: text }),
+    );
+  const names = picked.spots.map(([name]) => name).filter((name) => name.includes(query));
+  $("placeList").replaceChildren(
+    ...(query ? [] : [option("", `整個${picked.town}`)]),
+    ...names.map((name) => option(name, name)),
+    ...(query && !names.length ? [el("p", { className: "empty", textContent: "找不到這個地點。" })] : []),
+  );
+}
+$("placeSearch").oninput = renderSpots;
 $("openMap").onclick = async () => {
   $("mapDialog").showModal();
   try {
@@ -617,19 +665,20 @@ $("openMap").onclick = async () => {
   }
 };
 $("townDialog").onclose = () => map?.select(state.county);
-$("townForm").onsubmit = (e) => {
+$("placeForm").onsubmit = (e) => {
   e.preventDefault();
-  state.county = pickedCounty;
-  state.town = new FormData(e.target).get("town");
+  state.county = picked.county;
+  state.town = picked.town;
+  state.spot = picked.spots.find(([name]) => name === picked.choice) || null;
   save();
   renderPlace();
-  $("townDialog").close();
-  $("mapDialog").close();
+  for (const id of ["placeDialog", "townDialog", "mapDialog"]) $(id).close();
   loadForecast();
 };
 if (!TOWNS[state.county]?.some(([name]) => name === state.town)) {
   state.county = "嘉義縣";
   state.town = "梅山鄉";
+  state.spot = null;
 }
 
 /* ---------- 行程 ---------- */
@@ -870,23 +919,36 @@ $("ringDialog").onclose = () => ringing && stopBell();
 /* ---------- 倒數計時器 ---------- */
 
 const TIMER_ICON = stroke('<path d="M6 3h12M6 21h12M7.500 3v3.500L12 12l4.500-5.500V3M7.500 21v-3.500L12 12l4.500 5.500V21"/>');
-const TIMER_PRESETS = [3, 5, 10, 15, 30, 60];
+const TIMER_MAX = 24 * 3600000;
+// [名稱, 毫秒, 鐘面上塗滿的比例]
+const TIMER_STEPS = [
+  ["1 秒", 1000, 0],
+  ["1 分", 60000, 1 / 60],
+  ["5 分", 300000, 5 / 60],
+  ["10 分", 600000, 10 / 60],
+  ["1 小時", 3600000, 1],
+];
+function dialIcon(part) {
+  const angle = 2 * Math.PI * part;
+  const [x, y] = [12 + 7 * Math.sin(angle), 13 - 7 * Math.cos(angle)].map((n) => n.toFixed(2));
+  const fill =
+    part === 1 ? '<circle cx="12" cy="13" r="7" fill="currentColor"/>' : part ? `<path d="M12 13V6A7 7 0 0 1 ${x} ${y}z" fill="currentColor"/>` : "";
+  return svg(fill + stroke(`<circle cx="12" cy="13" r="8.500"/><path d="M10 2h4M12 2v2.500${part ? "" : "M12 13V7.500"}"/>`));
+}
 
+const timerMs = () => (!state.timer ? 0 : state.timer.end ? Math.max(0, state.timer.end - Date.now()) : state.timer.left);
 function timerText() {
-  const { end, left } = state.timer;
-  const seconds = Math.max(0, Math.ceil((end ? end - Date.now() : left) / 1000));
+  const seconds = Math.ceil(timerMs() / 1000);
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor(seconds / 60) % 60;
   return `${hours ? `${hours}:${pad(minutes)}` : pad(minutes)}:${pad(seconds % 60)}`;
 }
 function renderTimer() {
-  const text = state.timer ? timerText() : "";
-  $("openTimer").lastChild.textContent = text;
-  $("openTimer").setAttribute("aria-label", "倒數計時器");
-  $("timerRunning").hidden = !state.timer;
-  $("timerSetup").hidden = Boolean(state.timer);
-  $("timerLeft").textContent = text;
-  $("timerPause").textContent = state.timer?.end ? "暫停" : "繼續";
+  const { timer } = state;
+  $("timerLeft").textContent = timerText();
+  $("openTimer").lastChild.textContent = timer && !timer.ready ? timerText() : "";
+  $("timerGo").textContent = timer?.end ? "暫停" : timer && !timer.ready ? "繼續" : "開始";
+  $("timerGo").setAttribute("aria-disabled", !timer);
 }
 function setTimer(timer) {
   state.timer = timer;
@@ -894,10 +956,16 @@ function setTimer(timer) {
   renderTimer();
   updateWakeLock();
 }
-const startTimer = (ms) => setTimer({ end: Date.now() + ms });
+// 倒數中或暫停時也可以再加時間
+function addTime(ms) {
+  const { timer } = state;
+  const add = Math.min(ms, TIMER_MAX - timerMs());
+  if (timer?.end) setTimer({ end: timer.end + add });
+  else setTimer({ ...(timer || { ready: true }), left: timerMs() + add });
+}
 function checkTimer() {
-  if (!state.timer) return;
-  const late = Date.now() - state.timer.end; // 暫停時是 NaN，下面兩個比較都不成立
+  if (!state.timer?.end) return;
+  const late = Date.now() - state.timer.end;
   if (late > 3 * 60000) return setTimer(null); // 網頁關閉期間早已結束，不再補響
   if (late >= 0 && !ringing) {
     setTimer(null);
@@ -906,35 +974,17 @@ function checkTimer() {
   renderTimer();
 }
 $("openTimer").append(svg(TIMER_ICON), el("span"));
-$("timerPresets").append(
-  ...TIMER_PRESETS.map((n) =>
-    el(
-      "button",
-      {
-        type: "button",
-        onclick: () => {
-          startTimer(n * 60000);
-          $("timerPause").focus();
-        },
-      },
-      el("strong", { textContent: n }),
-      "分鐘",
-    ),
+$("openTimer").setAttribute("aria-label", "倒數計時器");
+$("timerAdd").append(
+  ...TIMER_STEPS.map(([name, ms, part]) =>
+    el("button", { type: "button", "aria-label": `加 ${name}`, onclick: () => addTime(ms) }, dialIcon(part), `＋${name}`),
   ),
 );
-$("timerForm").onsubmit = (e) => {
-  e.preventDefault();
-  startTimer(Number($("timerMinutes").value) * 60000);
-  $("timerPause").focus();
+$("timerGo").onclick = () => {
+  if (!state.timer) return;
+  setTimer(state.timer.end ? { left: Math.max(1000, timerMs()) } : { end: Date.now() + timerMs() });
 };
-$("timerPause").onclick = () => {
-  const { end, left } = state.timer;
-  setTimer(end ? { left: Math.max(1000, end - Date.now()) } : { end: Date.now() + left });
-};
-$("timerCancel").onclick = () => {
-  setTimer(null);
-  $("timerPresets").firstChild.focus();
-};
+$("timerReset").onclick = () => setTimer(null);
 $("openTimer").onclick = () => {
   renderTimer();
   $("timerDialog").showModal();
@@ -1007,6 +1057,7 @@ renderVolume();
 renderRadio();
 renderPlace();
 renderAlarmButton();
+renderTimer();
 updateWakeLock();
 tick(true);
 setInterval(() => tick(), 1000);
