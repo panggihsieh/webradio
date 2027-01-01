@@ -288,6 +288,11 @@ function renderRadio() {
   const text = { stopped: "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
   $("radioMeta").textContent = `${s.group} · ${placeOf(s)} / ${text}`;
   $("radioName").textContent = s.name;
+  const starred = Boolean(state.stars[s.url]);
+  $("radioStar").setAttribute("aria-pressed", starred);
+  $("radioStar").setAttribute("aria-label", `收藏 ${s.name}`);
+  $("radioStar").title = starred ? "取消收藏" : "收藏";
+  $("radioStar").replaceChildren(starIcon(starred));
   const active = status === "playing" || status === "loading";
   document.body.classList.toggle("active", active);
   document.body.classList.toggle("playing", status === "playing");
@@ -406,6 +411,7 @@ function step(offset) {
 }
 const toggle = () => (status === "playing" || status === "loading" ? stop() : start());
 $("play").onclick = toggle;
+$("radioStar").onclick = () => toggleStar(currentStation());
 $("prevStation").onclick = () => step(-1);
 $("nextStation").onclick = () => step(1);
 if ("mediaSession" in navigator) {
@@ -455,6 +461,7 @@ $("bars").append(
 /* ---------- 選台 ---------- */
 
 const STAR_PATH = '<path d="M12 3.200l2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 17l-5.400 2.900 1.100-6.100L3.200 9.600l6.100-.8z"';
+const starIcon = (starred) => svg(starred ? `${STAR_PATH}/>` : stroke(`${STAR_PATH}/>`));
 const MINE_GROUP = "收藏與常聽";
 const GLOBE_GROUP = "地球儀選台";
 const GLOBE_ICON = stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.800 6 3.800 9s-.8 6-3.800 9c-3-3-3.800-6-3.800-9S9 6 12 3z"/>');
@@ -515,6 +522,7 @@ function toggleStar(s) {
   if (state.stars[s.url]) delete state.stars[s.url];
   else state.stars[s.url] = stationData(s);
   save();
+  renderRadio();
   renderStations();
   [...$("stationList").querySelectorAll(".star")].find((b) => b.dataset.url === s.url)?.focus();
 }
@@ -550,7 +558,7 @@ function stationCard(s, current) {
   const star = el(
     "button",
     { type: "button", className: "star", "aria-pressed": starred, "aria-label": `收藏 ${s.name}`, onclick: () => toggleStar(s) },
-    svg(starred ? `${STAR_PATH}/>` : stroke(`${STAR_PATH}/>`)),
+    starIcon(starred),
   );
   star.dataset.url = s.url;
   const card = el("div", { className: "station-card" }, pick, star);

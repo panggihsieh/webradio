@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0.12.0">
+<link rel="stylesheet" href="style.css?v=0.13.0">
 </head>
 <body>
 <main class="board">
@@ -19,7 +19,7 @@
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.12.0 網路收音機</p>
+      <p>v0.13.0 網路收音機</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -54,7 +54,10 @@
     <div class="radio-head">
       <div class="radio-info">
         <p id="radioMeta" role="status"></p>
-        <h2 id="radioName"></h2>
+        <div class="radio-title">
+          <h2 id="radioName"></h2>
+          <button id="radioStar" type="button"></button>
+        </div>
       </div>
       <div class="radio-actions">
         <button id="openAlarms" class="box mini" type="button" title="鬧鐘"></button>
@@ -224,11 +227,11 @@
   </div>
 </dialog>
 
-<script src="data/towns.js?v=0.12.0"></script>
-<script src="data/map.js?v=0.12.0"></script>
-<script src="data/stations.js?v=0.12.0"></script>
-<script src="data/countries.js?v=0.12.0"></script>
-<script src="map.js?v=0.12.0"></script>
-<script src="app.js?v=0.12.0"></script>
+<script src="data/towns.js?v=0.13.0"></script>
+<script src="data/map.js?v=0.13.0"></script>
+<script src="data/stations.js?v=0.13.0"></script>
+<script src="data/countries.js?v=0.13.0"></script>
+<script src="map.js?v=0.13.0"></script>
+<script src="app.js?v=0.13.0"></script>
 </body>
 </html>
