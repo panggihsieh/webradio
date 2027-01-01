@@ -735,6 +735,13 @@ dialog input, dialog select, dialog textarea {
 .error:empty { display: none; }
 .note { font-size: 16px; }
 summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
+/* 選台最上面的兩個工具：收合時並排像按鈕，點開的那個佔滿一行 */
+.station-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.station-tools details { flex: 1 1 130px; min-width: 0; border: 1.5px solid var(--accent); border-radius: 7px; }
+.station-tools details[open] { flex-basis: 100%; padding: 0 12px 14px; }
+.station-tools summary { display: block; min-height: 46px; padding: 11px 4px; line-height: 24px; text-align: center; white-space: nowrap; }
+.station-tools summary::-webkit-details-marker { display: none; }
+.station-tools details:not([open]) summary:hover { background: var(--hover); }
 .dlg-head h2, #eventList h3 { color: var(--accent); }
 #eventList h3 { margin: 18px 0 4px; font-size: 18px; }
 .row { display: flex; align-items: stretch; border-top: 1px solid var(--accent); }

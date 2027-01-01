@@ -1101,6 +1101,7 @@ fetch("data/top50.json", { cache: "no-cache" })
   .catch(() => {});
 $("stationSearch").oninput = renderStations;
 $("openStations").onclick = () => {
+  $("addStation").open = $("backup").open = false;
   openGroup = "";
   $("stationSearch").value = "";
   $("stationError").textContent = "";
