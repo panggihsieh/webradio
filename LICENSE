@@ -14,7 +14,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 第三方資料與程式不適用上述授權，各依其原授權：
 - 地點資料 data/places/ © OpenStreetMap contributors，ODbL 1.0  https://www.openstreetmap.org/copyright
 - 行政區界線 data/towns.js、data/map.js、data/shapes/、data/villages/ 取自 taiwan-atlas（內政部開放資料）  https://github.com/dkaoster/taiwan-atlas
-- 世界地圖 data/world.json 取自 world-atlas（Natural Earth，公有領域）  https://github.com/topojson/world-atlas
+- 世界地圖 data/world.json、data/near.json 取自 world-atlas（Natural Earth，公有領域）  https://github.com/topojson/world-atlas
 - 各國位置 data/countries.js 取自 mledoze/countries，ODbL 1.0  https://github.com/mledoze/countries
 - 熱門電台名單 data/top50.json 取自 Radio Browser  https://www.radio-browser.info/
 - three.js、hls.js 由 jsDelivr 載入，分別為 MIT、Apache-2.0

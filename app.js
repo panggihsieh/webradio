@@ -276,7 +276,7 @@ function allStations() {
   return [...byUrl.values()];
 }
 const currentStation = () => allStations().find((s) => s.url === state.station) || STATIONS[0];
-const stationData = ({ name, url, area, group, cc, hls }) => ({ name, url, area, group, ...(cc && { cc }), ...(hls && { hls }) });
+const stationData = ({ name, url, area, group, cc, city, hls }) => ({ name, url, area, group, ...(cc && { cc }), ...(city && { city }), ...(hls && { hls }) });
 function selectStation(url) {
   state.station = url;
   state.current = stationData(currentStation());
@@ -662,6 +662,20 @@ async function openGlobe() {
 // 點了電台：先跳出地球儀標出國家，同時開始連線；播放 3 秒後地球儀慢慢縮小消失
 const PLACE_TIME = 3000;
 const GROW_TIME = 1200;
+// 知道城市就拉近到城市；不知道的只標國家
+function stationSpot(s, code) {
+  const country = countryName.of(code);
+  if (COUNTY_SHAPES[s.city]) {
+    const points = COUNTY_SHAPES[s.city].map(([outer]) => outer).sort((a, b) => b.length - a.length)[0];
+    const range = (k) => [Math.min(...points.map((p) => p[k])), Math.max(...points.map((p) => p[k]))];
+    const [[west, east], [south, north]] = [range(0), range(1)];
+    return { name: s.city, at: [(south + north) / 2, (west + east) / 2], span: Math.max(1, (north - south) * 1.7), detailed: true, county: s.city };
+  }
+  if (code === "TW") return { name: country, at: [23.7, 120.95], span: 5, detailed: true };
+  if (CITY_AT[s.city]) return { name: s.city === country ? country : `${country} ${s.city}`, at: CITY_AT[s.city], span: 5, detailed: true };
+  return { name: country, at: COUNTRY_AT[code], span: 34, detailed: false };
+}
+const FLY_TIME = 3000;
 let placeGlobe = null;
 let placeReady = false;
 let placeTimer = 0;
@@ -675,9 +689,9 @@ function scalePlace(growing) {
   dialog.animate(frames, { duration: GROW_TIME, easing: "ease-in-out", direction: growing ? "normal" : "reverse", fill: "forwards" });
   return GROW_TIME;
 }
+// 開始倒數後就一定會關，中途緩衝或斷線也不取消，才不會留下縮小的視窗擋住畫面
 function closePlaceSoon() {
-  clearTimeout(placeTimer);
-  if (!placeReady || status !== "playing") return;
+  if (placeTimer || !placeReady || status !== "playing") return;
   placeTimer = setTimeout(() => {
     placeTimer = setTimeout(() => $("stationDialog").close(), scalePlace(false));
   }, PLACE_TIME);
@@ -691,6 +705,7 @@ function playWithPlace(s) {
 }
 async function showStationPlace(s, code) {
   clearTimeout(placeTimer);
+  placeTimer = 0;
   placeReady = false;
   $("stationPlace").textContent = s.name;
   $("stationGlobe").hidden = false;
@@ -700,20 +715,33 @@ async function showStationPlace(s, code) {
   if (opened) for (const animation of $("stationDialog").getAnimations()) animation.finish(); // 換台時已經是最大，不必重來
   const request = ++placeRequest;
   try {
-    placeGlobe ??= createGlobe($("stationGlobe"), () => {});
+    placeGlobe ??= createGlobe($("stationGlobe"), () => {}, true);
     const globe = await placeGlobe;
-    globe.show([{ code, name: countryName.of(code), at: COUNTRY_AT[code] }]);
-    globe.select(code);
+    if (request !== placeRequest) return;
+    const spot = stationSpot(s, code);
+    if (!opened) globe.reset();
+    globe.show([{ code, name: spot.name, at: spot.at }]);
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // 分頁在背景時動畫會停住，所以另外設時間上限
+    await Promise.race([
+      globe.flyTo(code, spot.span, { ...spot, time: still ? 0 : FLY_TIME }),
+      new Promise((resolve) => setTimeout(resolve, FLY_TIME + 500)),
+    ]);
   } catch {
     placeGlobe = null;
     $("stationGlobe").hidden = true;
   }
-  if (!opened) await grown; // 放到最大之後才開始算 3 秒
+  if (!opened) await grown; // 放大並拉近之後才開始算 3 秒
   if (request !== placeRequest) return;
   placeReady = true;
   closePlaceSoon();
 }
-$("stationDialog").addEventListener("close", () => clearTimeout(placeTimer));
+$("stationDialog").addEventListener("close", () => {
+  if ($("stationDialog").open) return; // 關掉後馬上又點了別台
+  clearTimeout(placeTimer);
+  placeTimer = 0;
+  placeReady = false;
+});
 const listens = (s) => state.plays[s.url] || 0;
 // 加星的排最前面，其餘依自己的收聽次數；沒聽過的熱門電台維持點播數排序
 const byHabit = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]) || listens(b) - listens(a));

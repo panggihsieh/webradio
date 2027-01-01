@@ -396,11 +396,10 @@ async function createMap(container, onPick) {
 }
 
 // 選台用的地球儀。show(countries) 放上各國 [{ code, name, count, at: [緯度, 經度] }]，select(code) 轉到那一國
-async function createGlobe(container, onPick) {
-  const [THREE, outlines] = await Promise.all([
-    import(THREE_SRC),
-    fetch("data/world.json").then((response) => (response.ok ? response.json() : Promise.reject(new Error("world")))),
-  ]);
+// near 為真時可以拉近到城市，並改用較精細的海岸線
+async function createGlobe(container, onPick, near = false) {
+  const load = (name) => fetch(`data/${name}.json`).then((response) => (response.ok ? response.json() : Promise.reject(new Error(name))));
+  const [THREE, outlines, details] = await Promise.all([import(THREE_SRC), load("world"), near ? load("near") : []]);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const canvas = renderer.domElement;
@@ -412,7 +411,8 @@ async function createGlobe(container, onPick) {
 
   const RAD = Math.PI / 180;
   const FAR = 4.1;
-  const NEAR = 2;
+  const NEAR = near ? 1.03 : 2;
+  const CLOSE = 1.6; // 比這更近就換成精細的海岸線
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
   const globe = new THREE.Group();
@@ -425,26 +425,83 @@ async function createGlobe(container, onPick) {
 
   const sea = new THREE.MeshLambertMaterial();
   globe.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), sea));
-  const segments = [];
-  for (const line of outlines) {
-    for (let i = 1; i < line.length; i++) for (const [lon, lat] of [line[i - 1], line[i]]) segments.push(onSphere([lat, lon], 1.003));
-  }
   const lineMaterial = new THREE.LineBasicMaterial();
-  globe.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segments), lineMaterial));
+  const drawLines = (lines, r) => {
+    const points = lines.flatMap((line) => line.slice(1).flatMap((point, i) => [line[i], point].map(([lon, lat]) => onSphere([lat, lon], r))));
+    const mesh = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), lineMaterial);
+    globe.add(mesh);
+    return mesh;
+  };
+  const farLines = drawLines(outlines, 1.003);
+  const counties = near ? Object.values(COUNTY_SHAPES).flat(2) : [];
+  const nearLines = drawLines([...details, ...counties], 1.0008);
+  // 台灣的縣市可以整塊塗色
+  const areaMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const landMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  let area = null;
+  function countyMesh(names, material, r) {
+    const shapes = names.flatMap((name) => COUNTY_SHAPES[name]).map(([outer, ...holes]) => {
+      const shape = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, y)));
+      shape.holes = holes.map((ring) => new THREE.Path(ring.map(([x, y]) => new THREE.Vector2(x, y))));
+      return shape;
+    });
+    const geometry = new THREE.ShapeGeometry(shapes);
+    const at = geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const p = onSphere([at.getY(i), at.getX(i)], r);
+      at.setXYZ(i, p.x, p.y, p.z);
+    }
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.frustumCulled = false;
+    globe.add(mesh);
+    return mesh;
+  }
+  if (near) countyMesh(Object.keys(COUNTY_SHAPES), landMaterial, 1.0003);
+  function fillCounty(name) {
+    if (area) {
+      globe.remove(area);
+      area.geometry.dispose();
+    }
+    area = COUNTY_SHAPES[name] ? countyMesh([name], areaMaterial, 1.0006) : null;
+  }
   const dotShape = new THREE.SphereGeometry(0.02, 14, 10);
   const dotMaterial = new THREE.MeshBasicMaterial();
 
   let countries = [];
   let selected = null;
   let distance = FAR;
+  let closeUp = false; // 這個位置附近有沒有精細的海岸線
   let frame = 0;
   const now = { x: 0.4, y: -2.1 }; // 一開始面向台灣
   let goal = null;
+  let flight = null; // 轉過去並拉近：{ from, to, start, time, done }
   const draw = () => {
     frame ||= requestAnimationFrame(render);
   };
+  function endFlight() {
+    const { done } = flight;
+    flight = null;
+    done();
+  }
+  function fly() {
+    const t = Math.min(1, (performance.now() - flight.start) / flight.time);
+    const ease = (v) => v * v * (3 - 2 * v);
+    const turn = ease(Math.min(1, t / 0.6)); // 先轉到位，再往下拉近
+    const drop = ease(Math.max(0, (t - 0.25) / 0.75));
+    const { from, to } = flight;
+    now.x = from.x + (to.x - from.x) * turn;
+    now.y = from.y + (to.y - from.y) * turn;
+    // 從一個城市飛到另一個城市時，中途先拉高再降下
+    const [low, high] = [Math.log(from.height), Math.log(to.height)];
+    const peak = Math.log(Math.max(0.05, Math.hypot(to.x - from.x, to.y - from.y) * 2));
+    const lift = Math.max(0, peak - (low + high) / 2) * Math.sin(Math.PI * t);
+    distance = 1 + Math.min(FAR - 1, Math.exp(low + (high - low) * drop + lift));
+    if (t < 1) draw();
+    else endFlight();
+  }
   function render() {
     frame = 0;
+    if (flight) fly();
     if (goal) {
       const gapX = goal.x - now.x;
       const gapY = goal.y - now.y;
@@ -456,6 +513,11 @@ async function createGlobe(container, onPick) {
     }
     globe.rotation.set(now.x, now.y, 0);
     camera.position.z = distance;
+    camera.near = Math.min(0.1, (distance - 1) * 0.4);
+    camera.updateProjectionMatrix();
+    const close = near && distance < CLOSE && closeUp;
+    nearLines.visible = close;
+    farLines.visible = !close;
     for (const c of countries) c.dot.scale.setScalar((c.code === selected ? 1.7 : 1) * ((distance - 1) / (FAR - 1)));
     renderer.render(scene, camera);
 
@@ -464,7 +526,7 @@ async function createGlobe(container, onPick) {
     const order = [...countries].sort((a, b) => (b.code === selected) - (a.code === selected) || b.count - a.count);
     for (const c of order) {
       const world = c.dot.position.clone().applyMatrix4(globe.matrixWorld);
-      c.front = world.z > 1 / distance + 0.04; // 背面的不顯示
+      c.front = world.z > 1 / distance + 0.04 * Math.min(1, distance - 1); // 背面的不顯示
       const p = world.project(camera);
       c.x = ((p.x + 1) / 2) * w;
       c.y = ((1 - p.y) / 2) * h;
@@ -477,10 +539,11 @@ async function createGlobe(container, onPick) {
     }
   }
   function zoom(factor) {
-    distance = Math.max(NEAR, Math.min(FAR, distance * factor));
+    if (flight) endFlight();
+    distance = Math.max(NEAR, Math.min(FAR, 1 + (distance - 1) * factor));
     draw();
   }
-  for (const [text, name, factor] of [["＋", "放大", 0.8], ["－", "縮小", 1.25]]) {
+  for (const [text, name, factor] of [["＋", "放大", 0.65], ["－", "縮小", 1.5]]) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = text;
@@ -503,6 +566,7 @@ async function createGlobe(container, onPick) {
   let drag = null;
   canvas.onpointerdown = (e) => {
     goal = null;
+    if (flight) endFlight();
     drag = { x: e.clientX, y: e.clientY, tx: now.x, ty: now.y, moved: false };
     canvas.setPointerCapture(e.pointerId);
   };
@@ -529,7 +593,7 @@ async function createGlobe(container, onPick) {
   canvas.onpointercancel = () => (drag = null);
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    zoom(e.deltaY > 0 ? 1.1 : 0.9);
+    zoom(e.deltaY > 0 ? 1.15 : 0.87);
   }, { passive: false });
 
   function paint() {
@@ -538,6 +602,8 @@ async function createGlobe(container, onPick) {
     sea.color.set(color("--north"));
     lineMaterial.color.set(color("--border"));
     dotMaterial.color.set(color("--red"));
+    areaMaterial.color.set(color("--mark"));
+    landMaterial.color.set(color("--central"));
     for (const c of countries) c.label.classList.toggle("on", c.code === selected);
     draw();
   }
@@ -548,7 +614,7 @@ async function createGlobe(container, onPick) {
       labels.replaceChildren();
       countries = list.map((c) => {
         const dot = new THREE.Mesh(dotShape, dotMaterial);
-        dot.position.copy(onSphere(c.at, 1.01));
+        dot.position.copy(onSphere(c.at, 1.004));
         globe.add(dot);
         const label = document.createElement("button");
         label.type = "button";
@@ -567,6 +633,22 @@ async function createGlobe(container, onPick) {
         goal = { x: c.at[0] * RAD, y: y + Math.round((now.y - y) / (2 * Math.PI)) * 2 * Math.PI }; // 走近的那一邊
       }
       paint();
+    },
+    // 轉到選定的點並拉近，畫面上下約看得到 span 度；time 是毫秒，飛完才算完成
+    flyTo(code, span, { detailed, county, time }) {
+      this.select(code);
+      const to = { ...goal, height: Math.max(NEAR - 1, Math.min(FAR - 1, (span / 2) * RAD / Math.tan(15 * RAD))) };
+      goal = null;
+      closeUp = detailed;
+      fillCounty(county);
+      if (flight) endFlight();
+      return new Promise((done) => {
+        flight = { from: { ...now, height: distance - 1 }, to, start: performance.now(), time: Math.max(1, time), done };
+        draw();
+      });
+    },
+    reset() {
+      distance = FAR;
     },
   };
 }
