@@ -372,6 +372,54 @@ svg { fill: currentColor; display: block; }
 .forecast .msg { grid-column: 1 / -1; align-self: center; text-align: center; }
 .msg .box { margin-left: calc(10 * var(--u)); }
 
+/*
+ * 直立的手機：寬度決定字的大小，比設計圖多出來的高度 --x 按比例分給各區，
+ * 填滿整個畫面。各區的 --x 係數加起來是 1。
+ */
+@media (max-aspect-ratio: 74/100) {
+  .board {
+    --u: calc(100vw / 830);
+    --x: clamp(0px, 100dvh - 1120 * var(--u), 1000 * var(--u));
+    height: calc(1120 * var(--u) + var(--x));
+  }
+  .top { height: calc(79 * var(--u) + 0.05 * var(--x)); }
+  .theme-button { top: calc(11 * var(--u) + 0.02 * var(--x)); }
+  .version { top: calc(10 * var(--u) + 0.02 * var(--x)); }
+  .now { height: calc(198 * var(--u) + 0.14 * var(--x)); }
+  .clock { top: calc(16 * var(--u) + 0.02 * var(--x)); }
+  .digit { height: calc(151 * var(--u) + 0.1 * var(--x)); }
+  .lunar { top: calc(10 * var(--u) + 0.015 * var(--x)); }
+  .lunar-day { font-size: calc(56 * var(--u) + 0.014 * var(--x)); }
+  .mood { width: calc(84 * var(--u) + 0.05 * var(--x)); height: calc(84 * var(--u) + 0.05 * var(--x)); }
+  .calendar { height: calc(414 * var(--u) + 0.42 * var(--x)); }
+  .cal-head { height: calc(69 * var(--u) + 0.05 * var(--x)); }
+  .arrow { top: calc(8 * var(--u) + 0.025 * var(--x)); }
+  .cal-title { font-size: calc(33 * var(--u) + 0.01 * var(--x)); }
+  #weekdays { height: calc(46 * var(--u) + 0.03 * var(--x)); font-size: calc(24 * var(--u) + 0.014 * var(--x)); }
+  #weekdays .on { width: calc(42 * var(--u) + 0.018 * var(--x)); line-height: calc(42 * var(--u) + 0.018 * var(--x)); }
+  .days { grid-auto-rows: minmax(calc(43 * var(--u) + 0.055 * var(--x)), auto); }
+  .days button { height: calc(43 * var(--u) + 0.05 * var(--x)); font-size: calc(33 * var(--u) + 0.018 * var(--x)); }
+  .days button.disc { width: calc(68 * var(--u) + 0.018 * var(--x)); height: calc(68 * var(--u) + 0.018 * var(--x)); font-size: calc(46 * var(--u) + 0.012 * var(--x)); }
+  .radio { height: calc(224 * var(--u) + 0.24 * var(--x)); padding-top: calc(14 * var(--u) + 0.015 * var(--x)); }
+  #radioMeta, #radioSong, .has-song #radioMeta { font-size: calc(22 * var(--u) + 0.004 * var(--x)); line-height: calc(26 * var(--u) + 0.01 * var(--x)); }
+  #radioSong { height: calc(26 * var(--u) + 0.01 * var(--x)); }
+  #radioName { font-size: calc(36 * var(--u) + 0.012 * var(--x)); line-height: calc(44 * var(--u) + 0.018 * var(--x)); }
+  .has-song #radioName { font-size: calc(31 * var(--u) + 0.012 * var(--x)); line-height: calc(34 * var(--u) + 0.018 * var(--x)); }
+  .radio-actions { top: calc(21 * var(--u) + 0.015 * var(--x)); }
+  .board .box { height: calc(56 * var(--u) + 0.02 * var(--x)); }
+  .controls { top: calc(94 * var(--u) + 0.07 * var(--x)); height: calc(54 * var(--u) + 0.05 * var(--x)); }
+  .controls > * { height: calc(54 * var(--u) + 0.05 * var(--x)); }
+  .volume { top: calc(156 * var(--u) + 0.15 * var(--x)); height: calc(52 * var(--u) + 0.04 * var(--x)); }
+  .volume > * { height: calc(52 * var(--u) + 0.04 * var(--x)); line-height: calc(52 * var(--u) + 0.04 * var(--x)); }
+  #volume::-webkit-slider-runnable-track { height: calc(15 * var(--u) + 0.014 * var(--x)); }
+  .weather-head { height: calc(56 * var(--u) + 0.025 * var(--x)); }
+  .forecast { height: calc(125 * var(--u) + 0.11 * var(--x)); margin-top: calc(5 * var(--u) + 0.01 * var(--x)); }
+  .day p { height: calc(40 * var(--u) + 0.03 * var(--x)); font-size: calc(28 * var(--u) + 0.003 * var(--x)); }
+  .day .temp { font-size: calc(35 * var(--u) + 0.002 * var(--x)); }
+  .day svg { width: calc(40 * var(--u) + 0.014 * var(--x)); height: calc(40 * var(--u) + 0.014 * var(--x)); }
+  .bars i { height: calc(var(--h) * (var(--u) + .0007 * var(--x))); }
+}
+
 /* 對話框：固定大小，不跟著版面縮放，手機上才好點 */
 dialog .box {
   min-height: 48px;

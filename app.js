@@ -660,8 +660,8 @@ async function openGlobe() {
   }
 }
 // 點了電台：先跳出地球儀標出國家，同時開始連線；看完後地球儀慢慢縮小消失。
-// 全程約 7 秒：拉近 2.4、停留 2.4、縮回整顆地球 1.2、視窗縮小 1（連線慢時會等到開始播放才倒數）
-const PLACE_TIME = 2400;
+// 全程約 10 秒：拉近 3.6、停留 4、縮回整顆地球 1.4、視窗縮小 1（連線慢時會等到開始播放才倒數）
+const PLACE_TIME = 4000;
 const GROW_TIME = 1000;
 // 知道城市就拉近到城市；不知道的只標國家
 function stationSpot(s, code) {
@@ -677,8 +677,8 @@ function stationSpot(s, code) {
   const [lat, lon, span] = COUNTRY_AT[code];
   return { name: country, at: [lat, lon], span, detailed: false };
 }
-const FLY_TIME = 2400;
-const BACK_TIME = 1200;
+const FLY_TIME = 3600;
+const BACK_TIME = 1400;
 let placeView = null;
 let placeGlobe = null;
 let placeReady = false;
