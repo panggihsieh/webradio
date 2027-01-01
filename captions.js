@@ -1,4 +1,4 @@
-/* 新聞和兒童電台的即時字幕：按字幕圖示才載入辨識程式和模型 */
+/* 新聞和兒童電台的即時字幕：按「字幕」才載入辨識程式和模型 */
 const captions = {
   on: false,
   ready: false,
@@ -10,7 +10,14 @@ const captions = {
   partial: { text: "", translated: "" }, // 還在講的這一句
   waiting: 0, // 送出去還沒辨識完的段數，每段 0.2 秒
   blocked: new Set(), // 不讓網頁讀取聲音的電台
+  feeds: !audio.captureStream, // iPhone 等：不能擷取播放中的聲音，改成另外下載一份來辨識
 };
+const CAPTION_VERSION = new URL(document.currentScript.src).search;
+// 手機和平板記憶體較小，用小模型（iPad 會自稱是 Macintosh）
+const CAPTION_MODEL =
+  /iPhone|iPad|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+    ? { name: "small", cache: "captions-model-small-2023-02-16", size: "約 60 MB" }
+    : { name: "large", cache: "captions-model-2023-02-20", size: "約 200 MB" };
 // 模型只懂中文和英文；Newstalk 不開放網頁讀取聲音
 const CAPTION_SKIP = ["NHK World Radio Japan", "franceinfo", "rbb24 Inforadio", "Newstalk"];
 // 字幕只給新聞和說話為主的電台；其他分類裡以談話或說故事為主的列在這裡
@@ -101,6 +108,28 @@ function closeTap() {
   captions.source?.disconnect();
   captions.source = null;
 }
+function hear(data) {
+  if (!captions.on || !captions.ready || !captions.source) return;
+  if (captions.waiting > 50) return; // 裝置跟不上，略過一段，字幕才不會越拖越久
+  captions.waiting++;
+  captions.worker.postMessage(data, [data.buffer]);
+}
+async function openFeed() {
+  closeTap();
+  const station = currentStation();
+  const stop = new AbortController();
+  captions.source = { disconnect: () => stop.abort() };
+  captionNote("聆聽中…");
+  try {
+    const { feed } = await import(`./captions/feed.js${CAPTION_VERSION}`);
+    await feed(station, stop.signal, hear);
+  } catch (error) {
+    if (stop.signal.aborted) return;
+    console.error(error);
+    captions.blocked.add(station.url);
+    syncCaptions();
+  }
+}
 // 電台開始播放後接上聲音；喇叭的聲音、音量和靜音都不受影響
 async function openTap() {
   closeTap();
@@ -113,12 +142,7 @@ async function openTap() {
       await context.audioWorklet.addModule("captions/tap.js");
       captions.tap = new AudioWorkletNode(context, "tap", { numberOfOutputs: 1 });
       captions.tap.connect(context.destination); // 沒有輸出聲音，接上才會運作
-      captions.tap.port.onmessage = ({ data }) => {
-        if (!captions.on || !captions.ready || !captions.source) return;
-        if (captions.waiting > 50) return; // 裝置跟不上，略過一段，字幕才不會越拖越久
-        captions.waiting++;
-        captions.worker.postMessage(data, [data.buffer]);
-      };
+      captions.tap.port.onmessage = ({ data }) => hear(data);
     }
     if (!captions.on || status !== "playing" || currentStation().url !== url) return;
     closeTap();
@@ -148,6 +172,8 @@ function syncCaptions() {
   if (captions.blocked.has(s.url)) {
     closeTap();
     captionNote("這一台不開放網頁讀取聲音，無法產生字幕。");
+  } else if (captions.feeds && status === "playing") {
+    if (!captions.source) openFeed();
   } else if (status === "playing" && !hls && !audio.crossOrigin) {
     // 要重新連線，瀏覽器才准網頁讀取這一台的聲音
     captionNote("電台連線中…");
@@ -164,7 +190,7 @@ function syncCaptions() {
 function loadCaptions() {
   captionNote("準備中…");
   captions.waiting = 0;
-  captions.worker = new Worker("captions/worker.js");
+  captions.worker = new Worker(`captions/worker.js${CAPTION_VERSION}`);
   const fail = (message) => {
     console.error("captions", message);
     captions.worker?.terminate();
@@ -176,7 +202,7 @@ function loadCaptions() {
   captions.worker.onerror = (event) => fail(event.message);
   captions.worker.onmessage = ({ data }) => {
     if (data.type === "heard") captions.waiting--;
-    else if (data.type === "progress") captionNote(`下載字幕模型 ${data.percent}%（約 200 MB，只需要一次）`);
+    else if (data.type === "progress") captionNote(`下載字幕模型 ${data.percent}%（${CAPTION_MODEL.size}，只需要一次）`);
     else if (data.type === "starting") captionNote("啟動辨識中…");
     else if (data.type === "error") fail(data.message);
     else if (data.type === "ready") {
@@ -195,7 +221,7 @@ function loadCaptions() {
       renderCaptions();
     }
   };
-  captions.worker.postMessage("load");
+  captions.worker.postMessage(CAPTION_MODEL.name);
 }
 
 async function openCaptions() {
@@ -206,15 +232,15 @@ async function openCaptions() {
   prepareTranslation();
   captions.worker?.postMessage("reset"); // 不接續上次關掉時還沒講完的句子
   syncCaptions();
-  if (!audio.captureStream || !window.AudioWorkletNode) {
-    captionNote("這個瀏覽器不支援字幕，請用電腦版的 Chrome 或 Edge。");
+  if (!window.WebAssembly || !(captions.feeds ? window.OfflineAudioContext : window.AudioWorkletNode)) {
+    captionNote("這個瀏覽器太舊，不支援字幕。");
   } else if (!captions.worker) {
-    const saved = await caches.has("captions-model-2023-02-20").catch(() => false);
+    const saved = await caches.has(CAPTION_MODEL.cache).catch(() => false);
     if (!captions.on || captions.worker) return;
     if (saved) loadCaptions();
     else {
       $("captionStart").textContent = "開始下載";
-      captionNote("第一次使用要下載約 200 MB 的語音辨識模型，建議用 Wi-Fi 和電腦。聲音只在這台裝置上辨識。", true);
+      captionNote(`第一次使用要下載${CAPTION_MODEL.size} 的語音辨識模型，建議用 Wi-Fi。聲音只在這台裝置上辨識。`, true);
     }
   }
 }

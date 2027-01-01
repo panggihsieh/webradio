@@ -1,15 +1,31 @@
 /* 在背景執行 sherpa-onnx 語音辨識（中英雙語），聲音只在這台裝置上處理 */
-// 固定在這個版本，模型內容才不會突然改變
-const MODEL = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20/resolve/98590b7ed6443e77b714204da2757d75e1a642f4/";
-const CACHE = "captions-model-2023-02-20";
-const PACKAGE_SIZE = 199059238;
-// [檔名, 大小, 在程式預期的資料包裡的位置]；decoder 用未壓縮版，壓縮版會讓中文一直重複字
-const FILES = [
-  ["decoder-epoch-99-avg-1.onnx", 13876452, 3033],
-  ["encoder-epoch-99-avg-1.int8.onnx", 181895032, 13879485],
-  ["joiner-epoch-99-avg-1.int8.onnx", 3228404, 195774517],
-  ["tokens.txt", 56317, 199002921],
-];
+// 固定在這個版本，模型內容才不會突然改變。檔案是 [檔名, 大小, 在資料包裡的位置]；decoder 用未壓縮版，壓縮版會讓中文一直重複字
+const MODELS = {
+  large: {
+    base: "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20/resolve/98590b7ed6443e77b714204da2757d75e1a642f4/",
+    cache: "captions-model-2023-02-20",
+    size: 199059238,
+    files: [
+      ["decoder-epoch-99-avg-1.onnx", 13876452, 3033],
+      ["encoder-epoch-99-avg-1.int8.onnx", 181895032, 13879485],
+      ["joiner-epoch-99-avg-1.int8.onnx", 3228404, 195774517],
+      ["tokens.txt", 56317, 199002921],
+    ],
+  },
+  // 手機用的小模型
+  small: {
+    base: "https://huggingface.co/csukuangfj/k2fsa-zipformer-bilingual-zh-en-t/resolve/e2382758de9a0219b4efe682b95af30b399db3b8/",
+    cache: "captions-model-small-2023-02-16",
+    size: 60142883,
+    files: [
+      ["exp/96/decoder-epoch-99-avg-1.onnx", 13877276, 0],
+      ["exp/96/encoder-epoch-99-avg-1.int8.onnx", 42980805, 13877276],
+      ["exp/96/joiner-epoch-99-avg-1.int8.onnx", 3228485, 56858081],
+      ["data/lang_char_bpe/tokens.txt", 56317, 60086566],
+    ],
+  },
+};
+let model = MODELS.large;
 const OPENCC = "https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/esm/cn2t.js";
 
 let recognizer = null;
@@ -17,11 +33,11 @@ let stream = null;
 let toTraditional = (text) => text;
 
 async function download() {
-  const data = new Uint8Array(PACKAGE_SIZE);
+  const data = new Uint8Array(model.size);
   let done = 0;
   let shown = -1;
-  await Promise.all(FILES.map(async ([name, size, start]) => {
-    const response = await fetch(MODEL + name);
+  await Promise.all(model.files.map(async ([name, size, start]) => {
+    const response = await fetch(model.base + name);
     if (!response.ok) throw new Error(`${name} ${response.status}`);
     const reader = response.body.getReader();
     let at = 0;
@@ -32,7 +48,7 @@ async function download() {
       data.set(value, start + at);
       at += value.length;
       done += value.length;
-      const percent = Math.floor((done / PACKAGE_SIZE) * 100);
+      const percent = Math.floor((done / model.size) * 100);
       if (percent !== shown) postMessage({ type: "progress", percent: (shown = percent) });
     }
     if (at !== size) throw new Error(`${name} size`);
@@ -42,10 +58,10 @@ async function download() {
 
 async function load() {
   // 存進瀏覽器，下次不必再下載；存不進去也照常使用
-  const cache = await caches.open(CACHE).catch(() => null);
+  const cache = await caches.open(model.cache).catch(() => null);
   const saved = await cache?.match("model");
   let data = saved && (await saved.arrayBuffer());
-  if (data?.byteLength !== PACKAGE_SIZE) {
+  if (data?.byteLength !== model.size) {
     data = await download();
     await cache?.put("model", new Response(data)).catch(() => {});
   }
@@ -56,6 +72,10 @@ async function load() {
   await new Promise((resolve, reject) => {
     self.Module = {
       getPreloadedPackage: () => data,
+      packageFiles: [
+        ...["/decoder.onnx", "/encoder.onnx", "/joiner.onnx", "/tokens.txt"].map((filename, i) => ({ filename, start: model.files[i][2], end: model.files[i][2] + model.files[i][1] })),
+        ...["/.gitignore", "/README.md"].map((filename) => ({ filename, start: 0, end: 0 })),
+      ],
       onRuntimeInitialized: resolve,
       onAbort: reject,
       print() {},
@@ -98,7 +118,8 @@ function tidy(text) {
 
 let last = "";
 onmessage = ({ data }) => {
-  if (data === "load") {
+  if (MODELS[data]) {
+    model = MODELS[data];
     load().catch((error) => postMessage({ type: "error", message: String(error?.message || error) }));
     return;
   }

@@ -551,7 +551,7 @@ async function connect() {
   const id = session;
   const { url, hls: isHls } = currentStation();
   // 字幕要讀取聲音，得用允許跨網站讀取的方式連線
-  audio.crossOrigin = captions.on && captions.ready && !captions.blocked.has(url) ? "anonymous" : null;
+  audio.crossOrigin = captions.on && captions.ready && !captions.feeds && !captions.blocked.has(url) ? "anonymous" : null;
   setStatus("loading");
   timer = setTimeout(() => fail(id), CONNECT_TIMEOUT);
   audio.onplaying = () => {
