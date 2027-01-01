@@ -706,7 +706,7 @@ $("bars").append(
 
 const STAR_PATH = '<path d="M12 3.200l2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 17l-5.400 2.900 1.100-6.100L3.200 9.600l6.100-.8z"';
 const starIcon = (starred) => svg(starred ? `${STAR_PATH}/>` : stroke(`${STAR_PATH}/>`));
-const MINE_GROUP = "收藏與常聽";
+const MINE_GROUP = "常用"; // 按過星號的電台
 const GLOBE_GROUP = "地球儀選台";
 const GLOBE_ICON = stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.800 6 3.800 9s-.8 6-3.800 9c-3-3-3.800-6-3.800-9S9 6 12 3z"/>');
 // 內建電台的國家：地區開頭不是外國名稱的都是台灣電台
@@ -851,9 +851,7 @@ const byHabit = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) -
 // 分類字卡固定照這個順序；每一類裡面才依收藏和收聽次數排
 const GROUP_ORDER = ["我的電台", "兒童", "古典音樂", "新聞與交通", "New Age", "台灣音樂與綜合", "流行熱門", "世界綜合", "爵士與輕鬆", "樂器獨奏", "搖滾與懷舊"];
 function stationGroups() {
-  const groups = {};
-  const mine = byHabit(allStations().filter((s) => state.stars[s.url] || listens(s)));
-  if (mine.length) groups[MINE_GROUP] = mine;
+  const groups = { [MINE_GROUP]: byHabit(allStations().filter((s) => state.stars[s.url])) }; // 沒有收藏也要有這張字卡
   const sorted = {};
   for (const s of byHabit(allStations())) (sorted[s.group] ??= []).push(s);
   for (const group of GROUP_ORDER) if (sorted[group]) groups[group] = sorted[group];
@@ -918,10 +916,15 @@ function renderStations() {
   $("stationsTitle").textContent = query ? "搜尋結果" : openGroup || "選台";
 
   if (!openGroup && !query) {
+    const { [MINE_GROUP]: starred, ...otherGroups } = groups;
+    const starredCard = groupCard(MINE_GROUP, starred, current);
+    starredCard.classList.add("wide");
+    starredCard.prepend(starIcon(true));
     $("stationList").className = "group-cards";
     $("stationList").replaceChildren(
+      starredCard,
       el("button", { type: "button", className: "group-card wide", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
-      ...Object.entries(groups).map(([group, list]) => groupCard(group, list, current)),
+      ...Object.entries(otherGroups).map(([group, list]) => groupCard(group, list, current)),
       ...(top50.updated
         ? [el("p", { className: "note", textContent: `各分類含世界熱門 50 台（Radio Browser 近一天點播數，${top50.updated} 更新並檢查過可播放）。` })]
         : []),
@@ -935,7 +938,7 @@ function renderStations() {
       : groups[openGroup];
   $("stationList").className = "station-cards";
   $("stationList").replaceChildren(
-    ...(found.length ? found.map((s) => stationCard(s, current)) : [el("p", { className: "empty", textContent: "找不到符合的電台。" })]),
+    ...(found.length ? found.map((s) => stationCard(s, current)) : [el("p", { className: "empty", textContent: openGroup === MINE_GROUP && !query ? "還沒有常用電台。在任何電台旁邊按一下星號，就會出現在這裡。" : "找不到符合的電台。" })]),
   );
 }
 function showGroup(group) {

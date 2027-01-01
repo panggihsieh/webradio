@@ -119,8 +119,8 @@ function groupOf(s) {
 
 const isPlaylist = (url) => /\.(pls|m3u|asx|xspf)($|\?)/i.test(url);
 function candidate(s) {
-  // 優先用原始網址：解析後的網址有時帶會過期的代碼
-  const url = [s.url, s.url_resolved].find((u) => u?.startsWith("https://") && !isPlaylist(u));
+  // 優先用原始網址：解析後的網址有時帶會過期的代碼；radioho.st 不讓台灣收聽
+  const url = [s.url, s.url_resolved].find((u) => u?.startsWith("https://") && !isPlaylist(u) && !/\bradioho\.st\//.test(u));
   const name = s.name.replace(/\s+/g, " ").trim();
   const group = groupOf(s);
   if (!url || !name || !group || !/^(MP3|AAC\+?)$/.test(s.codec)) return null;
