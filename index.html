@@ -36,35 +36,35 @@
 <meta name="theme-color" content="#ffffff">
 <!-- 有些電台會轉址到 http，自動改走 https，字幕才讀得到 -->
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
-<link rel="icon" href="icon-32.png?v=0.32.2" type="image/png" sizes="32x32">
-<link rel="icon" href="icon-192.png?v=0.32.2" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.32.2">
-<link rel="manifest" href="manifest.webmanifest?v=0.32.2">
-<link rel="stylesheet" href="style.css?v=0.32.2">
+<link rel="icon" href="icon-32.png?v=0.33.0" type="image/png" sizes="32x32">
+<link rel="icon" href="icon-192.png?v=0.33.0" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.33.0">
+<link rel="manifest" href="manifest.webmanifest?v=0.33.0">
+<link rel="stylesheet" href="style.css?v=0.33.0">
 <!-- 視窗的樣式不擋首頁，先顯示首頁再套用 -->
-<link rel="stylesheet" href="dialogs.css?v=0.32.2" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="dialogs.css?v=0.33.0" media="print" onload="this.media='all'">
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <script>
   // 先套用選過的配色，程式下載完之前才不會閃一下白底
   try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("webradio-dashboard")).theme || "mono"; } catch {}
 </script>
 <!-- 只放首頁要用的，defer 讓它們同時下載；其他都由 app.js 在點開時才載入 -->
-<script defer src="data/towns.js?v=0.32.2"></script>
-<script defer src="data/stations.js?v=0.32.2"></script>
-<script defer src="solar.js?v=0.32.2"></script>
-<script defer src="app.js?v=0.32.2"></script>
+<script defer src="data/towns.js?v=0.33.0"></script>
+<script defer src="data/stations.js?v=0.33.0"></script>
+<script defer src="solar.js?v=0.33.0"></script>
+<script defer src="app.js?v=0.33.0"></script>
 </head>
 <body>
 <main class="board">
   <header class="top">
-    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.32.2" alt=""></button>
+    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.33.0" alt=""></button>
     <button id="openTheme" class="theme-button" type="button" aria-label="版面配色" title="版面配色"></button>
     <h1 class="title">
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.32.2 超慢跑移到最上</p>
+      <p>v0.33.0 超慢跑登頂</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.webp" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -278,7 +278,7 @@
 
 <dialog id="qrDialog" aria-labelledby="qrTitle">
   <div class="dlg-head"><h2 id="qrTitle">用手機掃描開啟</h2><button class="box" type="button" data-close>關閉</button></div>
-  <img src="qr.svg?v=0.32.2" alt="網路收音機網址的 QR Code">
+  <img src="qr.svg?v=0.33.0" alt="網路收音機網址的 QR Code">
   <p><a href="https://panggihsieh.github.io/webradio/">panggihsieh.github.io/webradio</a></p>
 </dialog>
 

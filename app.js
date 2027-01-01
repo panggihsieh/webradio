@@ -56,6 +56,7 @@ const state = {
   timerSound: "eagle",
   jog: 30, // 超慢跑幾分鐘
   jogVolume: 60,
+  jogDay: null, // 今天超慢跑了多久 { date: "YYYY-MM-DD", ms }，隔天重新算
   sleep: 30, // 播放幾分鐘後自動停止；0 是一直播
   mood: null, // 今日心情 { date: "YYYY-MM-DD", id }
   timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready
@@ -81,6 +82,23 @@ function save() {
     // 無痕模式或空間不足時，這次的變更只留到關閉頁面
   }
 }
+
+// 只更新其中一項，其他照最新存的；開著好幾個分頁時才不會蓋掉別的分頁剛改的設定
+function saveOnly(key) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(STORE_KEY)), [key]: state[key] }));
+  } catch {
+    // 同 save()
+  }
+}
+// 別的分頁聽到哪裡、今天跑了多久，這一頁也跟著更新
+addEventListener("storage", ({ key, newValue }) => {
+  if (key !== STORE_KEY || !newValue) return;
+  const { heard, jogDay } = JSON.parse(newValue);
+  if (heard) state.heard = heard;
+  if (jogDay && !jogging) state.jogDay = jogDay;
+  renderJogCard();
+});
 
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
 const DAY_CLASS = { 0: "sun", 6: "sat" }; // 週日紅、週六綠
@@ -373,6 +391,7 @@ let countPlay = false; // 真的播出聲音才算一次收聽
 let timer = 0;
 let sleepEnd = 0; // 定時停止的時刻；0 是沒有在倒數
 let sleepDone = false; // 是定時到了才停的
+let movedAway = false; // 是別的分頁開始播放才停的
 
 // 古典電台另外標出類型，例如「歌劇 · 法國」
 const placeOf = (s) => (s.kind ? `${s.kind} · ${s.area}` : s.area);
@@ -433,7 +452,7 @@ function canCaption(s) {
 
 function renderRadio() {
   const s = currentStation();
-  const text = { stopped: sleepDone ? "定時已到，停止播放" : "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
+  const text = { stopped: sleepDone ? "定時已到，停止播放" : movedAway ? "已改由其他分頁播放" : "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
   $("radioMeta").textContent = `${s.group} · ${placeOf(s)} / ${text}`;
   $("stationArea").textContent = $("radioMeta").textContent;
   $("radioName").textContent = s.name;
@@ -644,7 +663,7 @@ function keepHeard() {
   const { [episodeUrl]: _, ...others } = state.heard;
   const left = audio.duration - audio.currentTime;
   state.heard = Object.fromEntries([...Object.entries(others), ...(left < 15 ? [] : [[episodeUrl, Math.floor(audio.currentTime)]])].slice(-60));
-  save();
+  saveOnly("heard");
 }
 addEventListener("pagehide", keepHeard);
 async function connect() {
@@ -722,10 +741,22 @@ function fail(id) {
     setStatus("error");
   }
 }
+// 同一個瀏覽器只讓一個分頁出聲：這裡一開始播放，就請其他分頁停下電台、Podcast 和節拍。鬧鐘不受影響，免得漏掉
+const tabs = window.BroadcastChannel && new BroadcastChannel("webradio-sound");
+const takeSound = () => tabs?.postMessage("");
+if (tabs) {
+  tabs.onmessage = () => {
+    if (jogging) setJogging(false);
+    if (status !== "playing" && status !== "loading") return;
+    movedAway = true;
+    stop();
+  };
+}
 function start(url) {
   retries = 0;
   countPlay = true;
-  sleepDone = false;
+  sleepDone = movedAway = false;
+  takeSound();
   if (!sleepEnd) startSleep(); // 換台時繼續原來的倒數
   if (url) selectStation(url);
   connect();
@@ -1265,21 +1296,60 @@ function alarmForm(alarm, i) {
   return el("div", {}, time, sound, text, test);
 }
 /* 超慢跑：節拍、計時和動畫都在 jog.js，點字卡才載入 */
-const JOG_ICON = stroke('<circle cx="14.500" cy="4" r="2"/><path d="M13 8.500l-1.500 5.500 3.500 2.500-.5 5M11.500 14l-2 3.500H5.500M13 8.500L9 9.500l-1.500 3M13 8.500l2.500 3 3-.5M2.500 7.500h3M2 11h2.500"/>');
-function renderJogCard(problem = "") {
-  const [name, note] = jogging ? [timeText(jogLeft()), "超慢跑進行中"] : ["超慢跑", problem || "每分鐘 180 步的節拍"];
-  $("openJog").replaceChildren(svg(JOG_ICON), el("strong", { textContent: name }), el("small", { textContent: note }));
-  $("openJog").classList.toggle("on", jogging);
+// 圖示是 12 格的連續圖，由 dialogs.css 一格一格移動；不用重畫，所以幾乎不花運算。一圈左右各一步，遠側的手腳晚半圈
+const THIGH = [-32, -22, -12, -1, 11, 19, 17, 8, -9, -26, -33, -37];
+const SHIN = [22, 23, 24, 23, 21, 25, 50, 70, 82, 72, 56, 31];
+function jogRunner() {
+  const turn = (angle, at) => `transform="rotate(${Math.round(angle)} ${at})"`;
+  const leg = (i) => `<g ${turn(THIGH[i], "10.6 13.6")}><path d="M10.6 13.6v4"/><path ${turn(SHIN[i], "10.6 17.6")} d="M10.6 17.6v3.8h1.5"/></g>`;
+  const arm = (i) => `<path ${turn(14 + 38 * Math.cos((i * Math.PI) / 6), "12.3 7.9")} d="M12.3 7.9l-.6 3.500 3.400-.4"/>`;
+  const frames = THIGH.map((_, i) => {
+    const far = (i + 6) % 12;
+    const sink = (0.35 * Math.cos(((i - 2) * Math.PI) / 3) - 0.15).toFixed(2); // 踩穩時最低，換腳時最高
+    return `<svg x="${i * 24}" width="24" height="24"><path stroke-width="1.2" stroke-dasharray="3.5" stroke-dashoffset="${(i * 7) / 6}" d="M1 23h22"/><g stroke-width="1.6" transform="translate(0 ${sink})"><g opacity=".45">${arm(far)}${leg(far)}</g><circle cx="14" cy="3.400" r="1.900"/><path d="M12.3 7.700L10.6 13.6"/>${leg(i)}${arm(i)}</g></svg>`;
+  });
+  const strip = svg(stroke(frames.join("")));
+  strip.setAttribute("viewBox", "0 0 288 24");
+  return el("span", { className: "runner" }, strip);
 }
-$("openJog").onclick = async () => {
-  try {
-    await need("jog.js");
-  } catch {
-    return renderJogCard("載入失敗，請再點一次");
+// 爬山：今天累計跑滿 2 小時就登頂，位置由 dialogs.css 依 --up 放
+const PEAK = 2 * 60 * 60000;
+function jogPeak() {
+  const hill = svg(stroke('<g opacity=".45"><path d="M64 60L88 34l14 26"/></g><path d="M1 60h102M12 60L64 26h18L97 60"/><path d="M43 40l8 4 6-5 7 6 8-6 8 5 9-3"/><path d="M79 26V5"/><path class="flag" d="M79 5.500l14 4.500-14 4.500z"/>'));
+  hill.setAttribute("viewBox", "0 0 104 62");
+  return el("span", { className: "peak" }, hill, el("span", { className: "climber" }, jogRunner()));
+}
+const jogToday = () => (state.jogDay?.date === dateKey(new Date()) ? state.jogDay.ms : 0);
+// 鬧鐘和選台的最上面各有一張
+function jogCard(button) {
+  button.dataset.jog = "";
+  button.append(jogRunner(), el("strong"), el("small"), jogPeak());
+  button.onclick = async () => {
+    try {
+      await need("jog.js");
+    } catch {
+      return renderJogCard("載入失敗，請再點一次");
+    }
+    openJog();
+  };
+  return button;
+}
+function renderJogCard(problem = "") {
+  const today = jogToday();
+  const minutes = Math.floor(today / 60000);
+  const top = today >= PEAK;
+  const name = jogging ? timeText(jogLeft()) : "超慢跑";
+  const note = problem || `今天 ${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分${top ? "，登頂！" : ""}`;
+  for (const card of document.querySelectorAll("[data-jog]")) {
+    card.children[1].textContent = name; // 只換文字，動畫才不會每秒從頭開始
+    card.children[2].textContent = note;
+    card.classList.toggle("on", jogging);
+    card.classList.toggle("summit", top);
+    card.style.setProperty("--up", Math.min(1, today / PEAK).toFixed(3));
   }
-  openJog();
-};
+}
 function renderAlarms() {
+  if (!$("openJog").firstChild) jogCard($("openJog"));
   renderJogCard();
   renderAlarmCards();
   $("alarmForms").replaceChildren(...state.alarms.map(alarmForm));

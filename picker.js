@@ -119,6 +119,7 @@ function renderStations() {
     starredCard.prepend(starIcon(true));
     $("stationList").className = "group-cards";
     $("stationList").replaceChildren(
+      jogCard(el("button", { type: "button", className: "jog-card" })),
       starredCard,
       el("button", { type: "button", className: "group-card wide", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
       el("button", { type: "button", className: "group-card wide", onclick: openPodcasts }, svg(PODCAST_ICON), PODCAST_GROUP, el("small", { textContent: "兒童故事、新聞、科技" })),
@@ -127,6 +128,7 @@ function renderStations() {
         ? [el("p", { className: "note", textContent: `各分類含世界熱門 50 台（Radio Browser 近一天點播數，${top50.updated} 更新並檢查過可播放）。` })]
         : []),
     );
+    renderJogCard();
     return;
   }
   // 收藏的節目和搜尋結果也列出 Podcast
@@ -267,6 +269,7 @@ const IMPORTS = {
   timerSound: only(isSound),
   jog: only((v) => [20, 30, 40, 60].includes(v)),
   jogVolume: only(isPercent),
+  jogDay: only((v) => v === null || (isObject(v) && isDate(v.date) && Number.isInteger(v.ms) && v.ms >= 0)),
   sleep: only((v) => v === 0 || SLEEP_TIMES.includes(v)),
   mood: only((v) => v === null || (isObject(v) && isDate(v.date) && MOODS.some(([id]) => id === v.id))),
 };

@@ -57,12 +57,35 @@ dialog input, dialog select, dialog textarea {
 .alarm-card[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .alarm-card span { max-width: 100%; overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
 .alarm-forms { display: grid; gap: 14px; }
-.jog-card { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 14px; padding: 10px 16px; border: 2px solid var(--accent); border-radius: 12px; text-align: left; }
-.jog-card svg { grid-row: span 2; width: 56px; height: 56px; }
+.jog-card { --s: 1px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 14px; padding: 10px 16px; border: 2px solid var(--accent); border-radius: 12px; text-align: left; }
 .jog-card strong { align-self: end; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .jog-card small { align-self: start; }
+/* 圖示跑一圈（左右各一步）是 2/3 秒，也就是每分鐘 180 步 */
+.runner { display: block; width: 56px; height: 56px; overflow: hidden; }
+.jog-card > .runner { grid-area: 1 / 1 / 3 / 2; }
+.group-cards .jog-card { grid-column: 1 / -1; background: var(--hover); }
+span.runner > svg { display: block; width: 672px; height: 56px; will-change: transform; animation: jog-run .66667s steps(12) infinite; }
+@keyframes jog-run { to { transform: translateX(-100%); } }
+/* 右邊的山：打開視窗時從山腳爬到今天的高度（--up 是 0 到 1），登頂後跳起來、旗子飄 */
+.peak { grid-area: 1 / 3 / 3 / 4; position: relative; width: calc(104 * var(--s)); height: calc(62 * var(--s)); }
+.peak > svg { display: block; width: 100%; height: 100%; }
+.peak > svg g { stroke-width: 2; }
+.climber { position: absolute; left: 0; top: calc(37 * var(--s)); transform: translate(calc(54 * var(--s) * var(--up)), calc(-34 * var(--s) * var(--up))); animation: jog-climb 2s ease-out; }
+.climber .runner { width: calc(24 * var(--s)); height: calc(24 * var(--s)); }
+.climber span.runner > svg { width: calc(288 * var(--s)); height: calc(24 * var(--s)); animation-iteration-count: 3; }
+.climber svg svg > path { display: none; }
+.jog-card.on .climber span.runner > svg { animation-iteration-count: infinite; }
+.peak .flag { transform-origin: 79px 10px; }
+.jog-card.summit .flag { fill: currentColor; animation: jog-flag .8s ease-in-out 2s 8 alternate; }
+.jog-card.summit .climber .runner { animation: jog-cheer .35s ease-out 2s 8 alternate; }
+@keyframes jog-climb { from { transform: none; } }
+@keyframes jog-flag { to { transform: scaleX(.6) skewY(8deg); } }
+@keyframes jog-cheer { to { transform: translateY(-25%); } }
+@media (prefers-reduced-motion: reduce) { span.runner > svg, .climber, .climber .runner, .peak .flag { animation: none !important; } }
+@media (max-width: 480px) { .jog-card { --s: .85px; column-gap: 8px; padding: 10px; } .jog-card small { font-size: 14px; } }
+@media (max-width: 340px) { .jog-card { --s: .6px; } .jog-card strong { font-size: 22px; } }
 .jog-card:hover { background: var(--hover); }
-.jog-card.on { background: var(--accent); color: var(--accent-ink); }
+.group-card.on, .jog-card.on { background: var(--accent); color: var(--accent-ink); }
 #jogDialog { --skin: #ffffff; --skin-far: #e2e2e2; --shirt: #8f8f8f; --stripe: #ffffff; --shorts: #1c1c1c; --hair: #1c1c1c; --band: #ffffff; --sock: #ffffff; --shoe: #ffffff; --blush: #d8d8d8; width: min(480px, calc(100vw - 24px)); }
 [data-theme="scifi"] #jogDialog { --skin: #f6cfae; --skin-far: #cfa384; --shirt: #ff5cc8; --stripe: #ffffff; --shorts: #3f5fe0; --hair: #2b1c33; --band: #22e6ff; --sock: #ffffff; --shoe: #ffffff; --blush: #f09a90; }
 [data-theme="night"] #jogDialog { --skin: #2b2620; --skin-far: #1c1915; --shirt: #4f483e; --stripe: #14110e; --shorts: #14110e; --hair: #14110e; --band: #82786a; --sock: #4f483e; --shoe: #4f483e; --blush: #4a3a32; }

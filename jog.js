@@ -3,7 +3,7 @@
 const JOG_TIMES = [20, 30, 40, 60];
 const JOG_CYCLE = 2 / 3; // 左右各一步的秒數，180 步／分
 const JOG_MINUTE = 60000;
-const run = { done: 0, since: 0 }; // 已經跑了幾毫秒；since 是這一段的開始時刻，0 表示暫停
+const run = { done: 0, since: 0, counted: 0 }; // 已經跑了幾毫秒；since 是這一段的開始時刻，0 表示暫停；counted 是已經算進今天的
 let beat = null; // { ctx, gain, source, from }
 
 /* ---------- 節拍：把六步的聲音做成剛好兩秒，由瀏覽器無縫重複，不靠計時器，才不會忽快忽慢 ---------- */
@@ -67,6 +67,25 @@ function jogPhase() {
 /* ---------- 計時 ---------- */
 const jogDone = () => run.done + (run.since ? Date.now() - run.since : 0);
 const jogLeft = () => Math.max(0, state.jog * JOG_MINUTE - jogDone());
+// 把新跑的時間加進今天的累計；跨過午夜就只算今天的部分
+let dayStored = 0;
+function countDay() {
+  const done = Math.min(jogDone(), state.jog * JOG_MINUTE);
+  const added = done - run.counted;
+  run.counted = done;
+  if (added <= 0) return;
+  const now = new Date();
+  const date = dateKey(now);
+  const same = state.jogDay?.date === date;
+  state.jogDay = { date, ms: Math.round(same ? state.jogDay.ms + added : Math.min(added, now - new Date(now).setHours(0, 0, 0, 0))) };
+  if (jogging && Date.now() - dayStored < 15000) return;
+  dayStored = Date.now();
+  saveOnly("jogDay");
+}
+addEventListener("pagehide", () => {
+  countDay();
+  if (state.jogDay) saveOnly("jogDay");
+});
 function renderJog() {
   const done = jogDone();
   $("jogLeft").textContent = timeText(jogLeft());
@@ -83,8 +102,11 @@ function setJogging(on) {
   run.done = jogDone();
   run.since = on ? Date.now() : 0;
   jogging = on;
+  countDay();
+  if (!on && state.jogDay) saveOnly("jogDay");
   stopBeat();
   if (on) {
+    takeSound();
     startBeat();
     requestAnimationFrame(animateKid);
   }
@@ -93,6 +115,7 @@ function setJogging(on) {
   updateWakeLock();
 }
 function checkJog() {
+  countDay();
   if (jogLeft() > 0) {
     if (beat.ctx.state !== "running") beat.ctx.resume(); // 接完電話或從背景回來
     return renderJog();
@@ -104,7 +127,7 @@ function checkJog() {
 }
 function resetJog() {
   setJogging(false);
-  run.done = 0;
+  run.done = run.counted = 0;
   renderJog();
   drawKid(0.25);
 }
