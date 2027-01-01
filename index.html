@@ -19,39 +19,52 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>網路收音機</title>
-<meta name="description" content="時鐘、農曆、月曆、網路電台與全台鄉鎮天氣">
+<meta name="description" content="時鐘、農曆、月曆、網路電台、Podcast 與全台鄉鎮天氣">
+<!-- LINE、Facebook 等分享連結時的標題、說明和縮圖 -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://panggihsieh.github.io/webradio/">
+<meta property="og:site_name" content="網路收音機">
+<meta property="og:title" content="網路收音機">
+<meta property="og:description" content="時鐘、農曆、月曆、網路電台、Podcast 與全台鄉鎮天氣">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:image" content="https://panggihsieh.github.io/webradio/docs/share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="網路收音機首頁：時鐘、月曆、電台和天氣">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff">
 <!-- 有些電台會轉址到 http，自動改走 https，字幕才讀得到 -->
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
-<link rel="icon" href="icon-32.png?v=0.32.0" type="image/png" sizes="32x32">
-<link rel="icon" href="icon-192.png?v=0.32.0" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.32.0">
-<link rel="manifest" href="manifest.webmanifest?v=0.32.0">
-<link rel="stylesheet" href="style.css?v=0.32.0">
+<link rel="icon" href="icon-32.png?v=0.32.1" type="image/png" sizes="32x32">
+<link rel="icon" href="icon-192.png?v=0.32.1" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.32.1">
+<link rel="manifest" href="manifest.webmanifest?v=0.32.1">
+<link rel="stylesheet" href="style.css?v=0.32.1">
 <!-- 視窗的樣式不擋首頁，先顯示首頁再套用 -->
-<link rel="stylesheet" href="dialogs.css?v=0.32.0" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="dialogs.css?v=0.32.1" media="print" onload="this.media='all'">
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <script>
   // 先套用選過的配色，程式下載完之前才不會閃一下白底
   try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("webradio-dashboard")).theme || "mono"; } catch {}
 </script>
 <!-- 只放首頁要用的，defer 讓它們同時下載；其他都由 app.js 在點開時才載入 -->
-<script defer src="data/towns.js?v=0.32.0"></script>
-<script defer src="data/stations.js?v=0.32.0"></script>
-<script defer src="solar.js?v=0.32.0"></script>
-<script defer src="app.js?v=0.32.0"></script>
+<script defer src="data/towns.js?v=0.32.1"></script>
+<script defer src="data/stations.js?v=0.32.1"></script>
+<script defer src="solar.js?v=0.32.1"></script>
+<script defer src="app.js?v=0.32.1"></script>
 </head>
 <body>
 <main class="board">
   <header class="top">
-    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.32.0" alt=""></button>
+    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.32.1" alt=""></button>
     <button id="openTheme" class="theme-button" type="button" aria-label="版面配色" title="版面配色"></button>
     <h1 class="title">
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.32.0 新增Podcast</p>
+      <p>v0.32.1 分享有縮圖</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.webp" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -265,7 +278,7 @@
 
 <dialog id="qrDialog" aria-labelledby="qrTitle">
   <div class="dlg-head"><h2 id="qrTitle">用手機掃描開啟</h2><button class="box" type="button" data-close>關閉</button></div>
-  <img src="qr.svg?v=0.32.0" alt="網路收音機網址的 QR Code">
+  <img src="qr.svg?v=0.32.1" alt="網路收音機網址的 QR Code">
   <p><a href="https://panggihsieh.github.io/webradio/">panggihsieh.github.io/webradio</a></p>
 </dialog>
 
