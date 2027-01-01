@@ -88,6 +88,11 @@ function syncCaptions() {
   if (captions.blocked.has(s.url)) {
     closeTap();
     captionNote("這一台不開放網頁讀取聲音，無法產生字幕。");
+  } else if (status === "playing" && !hls && !audio.crossOrigin) {
+    // 要重新連線，瀏覽器才准網頁讀取這一台的聲音
+    captionNote("電台連線中…");
+    clearTimeout(captions.again);
+    captions.again = setTimeout(() => captions.on && status === "playing" && !hls && !audio.crossOrigin && connect());
   } else if (status === "playing") {
     if (!captions.source) openTap();
   } else {
@@ -116,10 +121,7 @@ function loadCaptions() {
     else if (data.type === "error") fail(data.message);
     else if (data.type === "ready") {
       captions.ready = true;
-      if (!captions.on) return;
-      // 要重新連線，瀏覽器才准網頁讀取這一台的聲音
-      if (status === "playing" && !hls && !audio.crossOrigin) connect();
-      else syncCaptions();
+      syncCaptions();
     } else if (data.type === "text" && captions.on && captions.source) {
       captionNote("");
       captions.partial = data.final ? "" : data.text;
@@ -135,11 +137,10 @@ async function openCaptions() {
   captionUrl = currentStation().url;
   $("captionPanel").hidden = false;
   clearCaptions();
+  captions.worker?.postMessage("reset"); // 不接續上次關掉時還沒講完的句子
   syncCaptions();
   if (!audio.captureStream || !window.AudioWorkletNode) {
     captionNote("這個瀏覽器不支援字幕，請用電腦版的 Chrome 或 Edge。");
-  } else if (captions.ready) {
-    if (status === "playing" && !hls && !audio.crossOrigin) connect();
   } else if (!captions.worker) {
     const saved = await caches.has("captions-model-2023-02-20").catch(() => false);
     if (!captions.on || captions.worker) return;

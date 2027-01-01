@@ -272,8 +272,8 @@ async function createOrbit(container, onPick) {
   };
 
   return {
-    // sunLong 是太陽黃經；jump 為真時不做移動動畫
-    show(sunLong, term, jump) {
+    // sunLong 是太陽黃經；picked 表示是點選的節氣，才顯示日期；jump 為真時不做移動動畫
+    show(sunLong, term, picked, jump) {
       const css = getComputedStyle(container);
       const color = (name) => css.getPropertyValue(name).trim();
       scene.background = new THREE.Color(color("--space"));
@@ -289,6 +289,7 @@ async function createOrbit(container, onPick) {
       buttons.forEach((button, i) => {
         const date = nextTerm(i);
         button.classList.toggle("on", i === term);
+        button.classList.toggle("picked", picked && i === term);
         button.lastChild.textContent = `${date.getMonth() + 1}/${date.getDate()}`;
       });
       target = sunLong + Math.round((longitude - sunLong) / 360) * 360; // 走近的那一邊

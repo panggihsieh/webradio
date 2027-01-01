@@ -29,8 +29,9 @@ const state = {
   hours: "24",
   theme: "mono",
   county: "嘉義縣",
-  town: "竹崎鄉",
-  spot: ["奮起湖", 23.504, 120.695], // 鄉鎮內的地點 [名稱, 緯度, 經度]；null 表示整個鄉鎮
+  town: "梅山鄉",
+  spot: null, // 鄉鎮內的地點 [名稱, 緯度, 經度]；null 表示整個鄉鎮
+  placeDefault: 2, // 預設地點的版本：1 奮起湖、2 梅山鄉
   home: null, // 我的家 { county, town, spot: 地點名稱 | "", at: [緯度, 經度] }
   volume: 55,
   muted: false,
@@ -57,6 +58,8 @@ const state = {
 try {
   const stored = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
   if (stored.town && !("spot" in stored)) stored.spot = null; // 舊版沒有地點這一層
+  // 還停在舊預設地點奮起湖的裝置，換成梅山鄉；只換這一次，之後自己選的都保留
+  if (!stored.placeDefault && stored.town === "竹崎鄉" && stored.spot?.[0] === "奮起湖") Object.assign(stored, { town: "梅山鄉", spot: null });
   Object.assign(state, stored);
   // 舊版的鳥叫和蟲鳴已換成大冠鷲和蛙鳴
   const renamed = { birds: "eagle", insects: "frogs" };
@@ -214,7 +217,7 @@ async function showSolar(date, term, jump) {
   try {
     orbit ??= createOrbit($("solarStage"), (i) => showSolar(nextTerm(i), i));
     const view = await orbit;
-    view.show(longitude, now, jump || matchMedia("(prefers-reduced-motion: reduce)").matches);
+    view.show(longitude, now, Boolean(date), jump || matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch (error) {
     console.error(error);
     orbit = null;

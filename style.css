@@ -580,7 +580,7 @@ dialog input, dialog select {
 #solarStage button { line-height: 1.1; text-align: center; }
 #solarStage small { display: block; font-size: 12px; font-weight: 400; }
 /* 平常只有春分、夏至、秋分、冬至有日期，其他點選後才出現 */
-#solarStage button:not(.season, .on) small { display: none; }
+#solarStage button:not(.season, .picked) small { display: none; }
 #solarStage .tag { position: absolute; left: 0; top: 0; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 #solarStage :is(.season, .hit) { color: var(--strong); font-weight: 700; }
 #solarStage button.on { z-index: 1; border-radius: 4px; background: var(--strong); color: var(--space); font-weight: 700; }
