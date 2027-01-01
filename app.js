@@ -209,6 +209,23 @@ $("moods").append(
     return button;
   }),
 );
+/* ---------- 需要時才載入的程式 ---------- */
+const APP_VERSION = new URL(document.currentScript.src).search;
+const loadScript = (src) =>
+  new Promise((resolve, reject) => {
+    const script = el("script", { src: src + APP_VERSION, async: false, onload: resolve, onerror: () => reject(new Error(src)) });
+    document.head.append(script);
+  });
+// 3D 地圖、地球儀和節氣圖共用的程式
+let mapCode = null;
+function needMapCode() {
+  mapCode ??= Promise.all([loadScript("data/map.js"), loadScript("map.js")]).catch((error) => {
+    mapCode = null; // 下次再試
+    throw error;
+  });
+  return mapCode;
+}
+
 /* ---------- 二十四節氣：點農曆才載入 3D 太陽與地球 ---------- */
 let orbit = null;
 let solarDate = null; // 正在看的時刻；null 表示今天
@@ -229,7 +246,7 @@ async function showSolar(date, term, jump) {
   $("solarTitle").textContent = `${date ? "" : "今天 · "}${TERMS[now]}`;
   $("solarText").textContent = `${when.getFullYear()}年${when.getMonth() + 1}月${when.getDate()}日，太陽直射${facing}，${trend}。台灣白天約 ${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分。`;
   try {
-    orbit ??= createOrbit($("solarStage"), (i) => showSolar(nextTerm(i), i));
+    orbit ??= needMapCode().then(() => createOrbit($("solarStage"), (i) => showSolar(nextTerm(i), i)));
     const view = await orbit;
     view.show(longitude, now, Boolean(date), jump || matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch (error) {
@@ -551,7 +568,7 @@ async function connect() {
   const id = session;
   const { url, hls: isHls } = currentStation();
   // 字幕要讀取聲音，得用允許跨網站讀取的方式連線
-  audio.crossOrigin = captions.on && captions.ready && !captions.feeds && !captions.blocked.has(url) ? "anonymous" : null;
+  audio.crossOrigin = typeof captions !== "undefined" && captions.on && captions.ready && !captions.feeds && !captions.blocked.has(url) ? "anonymous" : null;
   setStatus("loading");
   timer = setTimeout(() => fail(id), CONNECT_TIMEOUT);
   audio.onplaying = () => {
@@ -745,6 +762,7 @@ async function openGlobe() {
   showGroup(GLOBE_GROUP);
   $("globe").hidden = false;
   try {
+    await needMapCode();
     globe ??= await createGlobe($("globe"), pickCountry);
     globe.show(stationCountries());
     globe.select(globeCountry);
@@ -817,7 +835,7 @@ async function showStationPlace(s, code) {
   if (opened) for (const animation of $("stationDialog").getAnimations()) animation.finish(); // 換台時已經是最大，不必重來
   const request = ++placeRequest;
   try {
-    placeGlobe ??= createGlobe($("stationGlobe"), () => {}, true);
+    placeGlobe ??= needMapCode().then(() => createGlobe($("stationGlobe"), () => {}, true));
     const globe = await placeGlobe;
     placeView = globe;
     if (request !== placeRequest) return;
@@ -1144,6 +1162,7 @@ async function showTownMap(county) {
   try {
     const shapes = await loadCounty("shapes", county);
     if (!shapes[TOWNS[county][0][0]]) throw new Error("shapes");
+    await needMapCode();
     $("townMap").hidden = false;
     townMap ??= await createMap($("townMap"), pickTown);
     if (picked.county !== county) return;
@@ -1159,6 +1178,7 @@ async function showSpotMap(county, town, spots) {
   try {
     const [shapes, villages] = await Promise.all([loadCounty("shapes", county), loadCounty("villages", county)]);
     if (!shapes[town]) throw new Error("shapes");
+    await needMapCode();
     $("spotMap").hidden = false;
     spotMap ??= await createMap($("spotMap"), chooseSpot);
     if (picked.county !== county || picked.town !== town) return;
@@ -1291,6 +1311,7 @@ $("placeSearch").oninput = renderSpots;
 $("openMap").onclick = async () => {
   $("mapDialog").showModal();
   try {
+    await needMapCode();
     if (!map) {
       map = await createMap($("map"), pickCounty);
       map.show(taiwanView());
@@ -1806,6 +1827,8 @@ renderAlarmButton();
 renderTimer();
 updateWakeLock();
 tick(true);
+// 首頁顯示完才載入字幕按鈕的程式
+addEventListener("load", () => setTimeout(() => typeof captions === "undefined" && loadScript("captions.js").catch(() => {}), 300));
 setInterval(() => tick(), 1000);
 setInterval(() => loadForecast(), 30 * 60000);
 document.addEventListener("visibilitychange", () => {
