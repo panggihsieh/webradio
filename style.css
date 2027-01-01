@@ -483,6 +483,7 @@ dialog input, dialog select {
 .map { position: relative; height: min(720px, calc(100dvh - 180px)); overflow: hidden; }
 .small-map { height: min(400px, 46dvh); margin-bottom: 12px; }
 .globe { height: min(440px, 52dvh); margin-top: 12px; }
+#stationGlobe { height: min(680px, 100dvh - 340px, 92vw); }
 .map-zoom { position: absolute; right: 0; bottom: 0; display: grid; gap: 6px; }
 .map-zoom button { width: 44px; height: 44px; border: 1.5px solid var(--accent); border-radius: 7px; background: var(--bg); font-size: 22px; }
 .countries { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

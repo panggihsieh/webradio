@@ -550,19 +550,21 @@ function start(url) {
 function step(offset) {
   const list = allStations();
   const at = list.findIndex((s) => s.url === currentStation().url);
-  const next = list[(at + offset + list.length) % list.length].url;
+  const next = list[(at + offset + list.length) % list.length];
   if (status === "stopped") {
-    selectStation(next);
+    selectStation(next.url);
     renderRadio();
   } else {
-    start(next);
+    playWithPlace(next);
   }
 }
-const toggle = () => (status === "playing" || status === "loading" ? stop() : start());
+const toggle = () => (status === "playing" || status === "loading" ? stop() : playWithPlace(currentStation()));
 $("play").onclick = toggle;
 $("radioStar").onclick = () => toggleStar(currentStation());
 $("prevStation").onclick = () => step(-1);
 $("nextStation").onclick = () => step(1);
+$("placePrev").onclick = () => step(-1);
+$("placeNext").onclick = () => step(1);
 if ("mediaSession" in navigator) {
   const on = (name, fn) => navigator.mediaSession.setActionHandler(name, fn);
   on("play", () => start());
@@ -657,20 +659,34 @@ async function openGlobe() {
     $("globe").hidden = true; // 不支援 3D 或離線時，用下方的國家按鈕選
   }
 }
-// 點了電台：先跳出地球儀標出國家，同時開始連線；播放 5 秒後地球儀自動消失
-const PLACE_TIME = 5000;
+// 點了電台：先跳出地球儀標出國家，同時開始連線；播放 3 秒後地球儀慢慢縮小消失
+const PLACE_TIME = 3000;
+const GROW_TIME = 1200;
 let placeGlobe = null;
 let placeReady = false;
 let placeTimer = 0;
+let placeRequest = 0;
+// 慢慢放大或縮小；回傳動畫要花的時間
+function scalePlace(growing) {
+  const dialog = $("stationDialog");
+  for (const animation of dialog.getAnimations()) animation.cancel();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return 0;
+  const frames = [{ transform: "scale(.05)", opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }];
+  dialog.animate(frames, { duration: GROW_TIME, easing: "ease-in-out", direction: growing ? "normal" : "reverse", fill: "forwards" });
+  return GROW_TIME;
+}
 function closePlaceSoon() {
   clearTimeout(placeTimer);
-  if (placeReady && status === "playing") placeTimer = setTimeout(() => $("stationDialog").close(), PLACE_TIME);
+  if (!placeReady || status !== "playing") return;
+  placeTimer = setTimeout(() => {
+    placeTimer = setTimeout(() => $("stationDialog").close(), scalePlace(false));
+  }, PLACE_TIME);
 }
-function pickFromList(s) {
-  const onGlobe = !$("globeBox").hidden; // 已經在地球儀上選台，就不用再跳一次
+function playWithPlace(s) {
   $("stationsDialog").close();
   const code = countryOf(s);
-  if (!onGlobe && COUNTRY_AT[code]) showStationPlace(s, code);
+  if (COUNTRY_AT[code]) showStationPlace(s, code);
+  else $("stationDialog").close(); // 自己加的電台不知道在哪一國
   start(s.url);
 }
 async function showStationPlace(s, code) {
@@ -678,7 +694,11 @@ async function showStationPlace(s, code) {
   placeReady = false;
   $("stationPlace").textContent = s.name;
   $("stationGlobe").hidden = false;
-  $("stationDialog").showModal();
+  const opened = $("stationDialog").open;
+  if (!opened) $("stationDialog").showModal();
+  const grown = new Promise((resolve) => setTimeout(resolve, scalePlace(true)));
+  if (opened) for (const animation of $("stationDialog").getAnimations()) animation.finish(); // 換台時已經是最大，不必重來
+  const request = ++placeRequest;
   try {
     placeGlobe ??= createGlobe($("stationGlobe"), () => {});
     const globe = await placeGlobe;
@@ -688,6 +708,8 @@ async function showStationPlace(s, code) {
     placeGlobe = null;
     $("stationGlobe").hidden = true;
   }
+  if (!opened) await grown; // 放到最大之後才開始算 3 秒
+  if (request !== placeRequest) return;
   placeReady = true;
   closePlaceSoon();
 }
@@ -729,7 +751,7 @@ function stationCard(s, current) {
     {
       type: "button",
       className: "pick",
-      onclick: () => pickFromList(s),
+      onclick: () => playWithPlace(s),
     },
     s.name,
     el("small", { textContent: s.custom ? new URL(s.url).hostname : placeOf(s) }),
