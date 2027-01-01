@@ -1238,7 +1238,8 @@ function renderAlarmButton() {
   $("openAlarms").setAttribute("aria-label", next ? `鬧鐘，下一次 ${next}` : "鬧鐘");
 }
 // 超慢跑的入口：跑的時候顯示剩下的時間，程式點了才載入
-const JOG_ICON = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.500" cy="3.700" r="2.700" fill="currentColor" stroke="none"/><path stroke-width="3" d="M12.600 9L11.800 14"/><path d="M12.600 8.600L8.600 10.400 8.800 13.200M12.900 8.800L15.300 12 18.600 10.800"/><path d="M11.800 14.200L15.200 16.800 13.800 21.800 16.400 22M11.600 14.400L10.600 18.400 6.600 19.600 6.200 21.600"/><path stroke-width="1.5" d="M2.500 8h3M1.500 12h3.500M2.500 16h3"/></g>';
+// 圖示照真正的超慢跑姿勢：身體挺直、小步伐、腳落在身體下方、手肘約 90 度
+const JOG_ICON = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="3.600" r="2.700" fill="currentColor" stroke="none"/><path stroke-width="3.200" d="M12.500 8.800L12.100 13.600"/><path d="M12 8.500L8.800 11.200 11 13.300M13 8.700L14.500 11.800 17.600 10.700"/><path d="M12.200 14L13.800 17.800 12.400 21.900 15 22M11.900 14L11.400 18 8 19.400 7.900 21.300"/></g>';
 $("openJogging").append(svg(JOG_ICON), el("span"));
 function renderJogButton() {
   $("openJogging").lastChild.textContent = jogging ? timeText(jogLeft()) : "";

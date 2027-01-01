@@ -285,24 +285,24 @@ svg { fill: currentColor; display: block; }
 
 /* 電台 */
 .radio { position: relative; height: calc(254 * var(--u)); padding-top: calc(14 * var(--u)); border-bottom: calc(4 * var(--u)) solid var(--blue); }
-.radio-info { width: calc(446 * var(--u) + var(--w)); }
+/* 星號自己一欄，高度跨過說明和台名兩行 */
+.radio-info { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; width: calc(446 * var(--u) + var(--w)); }
 #radioMeta, #radioName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.radio-title { display: flex; align-items: center; }
+.radio-title { display: contents; }
 #radioName { min-width: 0; }
-#radioStar { flex: none; display: grid; place-items: center; width: calc(76 * var(--u)); height: calc(72 * var(--u)); margin: calc(-14 * var(--u)) 0; color: var(--accent); }
-#radioStar svg { width: calc(64 * var(--u)); height: calc(64 * var(--u)); }
+#radioStar { --star: calc(94 * var(--u)); grid-area: 1 / 2 / span 2; align-self: center; display: grid; place-items: center; width: calc(var(--star) * .86); height: calc(var(--star) * .76); margin: calc(var(--star) * -.1) 0; color: var(--accent); }
+#radioStar svg { width: var(--star); height: var(--star); }
 #radioMeta { font-size: calc(22 * var(--u)); line-height: calc(28 * var(--u)); }
 #radioName { color: var(--accent); font-size: calc(36 * var(--u)); line-height: calc(44 * var(--u)); }
 /* 有曲名時三行排進原本兩行的高度，下面的按鈕不會移動 */
-#radioSong { container-type: inline-size; overflow: hidden; white-space: nowrap; font-size: calc(22 * var(--u)); line-height: calc(28 * var(--u)); height: calc(28 * var(--u)); }
+#radioSong { grid-column: 1 / -1; container-type: inline-size; overflow: hidden; white-space: nowrap; font-size: calc(22 * var(--u)); line-height: calc(28 * var(--u)); height: calc(28 * var(--u)); }
 #radioSong span { display: inline-block; }
 #radioSong.long span { animation: slide var(--time) ease-in-out infinite alternate; }
 @keyframes slide { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--shift)); } }
 .has-song .radio-info { margin-top: calc(-8 * var(--u)); }
 .has-song #radioMeta { font-size: calc(20 * var(--u)); line-height: calc(25 * var(--u)); }
 .has-song #radioName { font-size: calc(31 * var(--u)); line-height: calc(34 * var(--u)); }
-.has-song #radioStar { height: calc(62 * var(--u)); }
-.has-song #radioStar svg { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
+.has-song #radioStar { --star: calc(72 * var(--u)); }
 .radio-actions { position: absolute; right: 0; top: calc(21 * var(--u)); display: flex; gap: calc(8 * var(--u)); }
 .radio .mini { display: grid; justify-items: center; align-content: center; width: calc(66 * var(--u)); padding: 0; }
 .mini svg { width: calc(38 * var(--u)); height: calc(38 * var(--u)); }
