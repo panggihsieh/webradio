@@ -268,6 +268,7 @@ const IMPORTS = {
   timerSound: only(isSound),
   jog: only((v) => [20, 30, 40, 60].includes(v)),
   jogVolume: only(isPercent),
+  jogKid: only((v) => Object.hasOwn(JOG_KIDS, v)),
   jogRatio: only((v) => JOG_RATIOS.includes(v)),
   jogDay: only((v) => v === null || (isObject(v) && isDate(v.date) && Number.isInteger(v.ms) && v.ms >= 0)),
   sleep: only((v) => v === 0 || SLEEP_TIMES.includes(v)),

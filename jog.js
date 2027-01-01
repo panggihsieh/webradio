@@ -135,12 +135,14 @@ function resetJog() {
 }
 
 /* ---------- 慢跑的小朋友：依真實的超慢跑姿勢，用節拍算出手腳位置 ----------
-   小步幅、前腳掌先著地、膝蓋微彎、身體微微前傾、手肘約 90 度擺動；腳碰到地面的那一刻就是拍子。
+   小步幅、前腳掌先著地、膝蓋微彎、挺胸、肩膀打開、手肘約 90 度擺動；腳碰到地面的那一刻就是拍子。
    面向右邊，所以靠近我們的是右腳 */
 const GROUND = 210;
-const STRIDE = 18; // 腳落在身體前後各多遠，踩地時跟著地面往後
+const STRIDE = 16; // 腳落在身體前後各多遠，踩地時跟著地面往後
 const TAU = 2 * Math.PI;
-const LEAN = 0.08; // 身體前傾
+const LEAN = 0.01; // 身體前傾，幾乎挺直
+const SHORT = 12; // 小朋友的腿比較短，上半身跟著往下移
+const HEAD = 1.28; // 小朋友的頭比較大
 const fix = (n) => n.toFixed(1);
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -164,16 +166,22 @@ $("jogKid").innerHTML = `<svg viewBox="20 2 200 218" aria-hidden="true" fill="no
   ${part("nearLeg", "var(--skin)")}${part("nearSock", "var(--sock)")}${shoe("nearShoe")}${part("nearShort", "var(--shorts)")}
   <g class="body">
     <path d="M113 56l-1 14h15l-1-12z" fill="var(--skin-far)" stroke="var(--ink)" stroke-width="2.200"/>
-    <path d="M110 68q9 5 18 0c6 2 8 8 8.500 17 .5 14-1.500 28-1 46q-16 5-31 0c0-16-4-30-2.500-45 .8-9 3-16 8-18z" fill="var(--shirt)" stroke="var(--ink)" stroke-width="2.200"/>
-    <path d="M134.500 92q-17 5-32 0M135 99q-17 5-32 0" stroke="var(--stripe)" stroke-width="2.600"/>
+    <path d="M109 68q9 5 18 0c8 1 13.500 7.500 14 16.500.4 10-5.500 18.500-6.500 29.500-.3 6 0 11 .3 17q-16 5-32 0c-.5-14-5-23-4.500-39 .3-12 4-21 10.700-24z" fill="var(--shirt)" stroke="var(--ink)" stroke-width="2.200"/>
+    <path data-for="boy" d="M140 92q-20 5-40.500 0M138 99q-18 5-37.500 0" stroke="var(--stripe)" stroke-width="2.600"/>
+    <path data-for="girl" d="M127 83l2.400 5 5.400.7-3.900 3.800.9 5.400-4.800-2.600-4.900 2.600.9-5.400-3.900-3.800 5.400-.7z" fill="var(--stripe)"/>
   </g>
   <g class="head">
+    <g data-for="girl"><path class="tail" d="M102 19c-13-5-27 3-30 19-1.500 9-4 15-10 20 13 2 24-5 27.500-15 2-6 6-9 12.500-10z" fill="var(--hair)" stroke="var(--ink)" stroke-width="2.200"/></g>
     <path d="M103 36c0-14 9-22 20-22 11 0 17 7 18 17 .3 3 .2 4 1 6l3 5.500c.6 1.400-.2 2.200-2 2.400l.2 3.600c.6 1-.2 1.600-.4 2.400.4 5-2 8-7 8.300-5 .3-9 1.500-12 3.300-11-1-20.800-12-20.800-26.500z" fill="var(--skin)" stroke="var(--ink)" stroke-width="2.200"/>
     <path d="M143 50.500q-4 .8-7-1.500" stroke="var(--ink)" stroke-width="1.800"/>
-    <ellipse cx="135.500" cy="38" rx="1.900" ry="3" fill="var(--ink)"/><path d="M132 31.500q3.500-2 6.500-.5" stroke="var(--ink)" stroke-width="1.800"/>
+    <ellipse cx="135" cy="38.500" rx="2.200" ry="3.500" fill="var(--ink)"/><path d="M132 31.500q3.500-2 6.500-.5" stroke="var(--ink)" stroke-width="1.800"/>
     <ellipse cx="130" cy="46.500" rx="4" ry="2.300" fill="var(--blush)"/>
-    <path class="hair" d="M142 28c-1-11-9-17.500-20-17.500-13 0-22.500 9-22.500 23 0 9 3 16 7.500 20.500 2-2 3-5 3.500-8l3-1.500 1.500-9 4-7c8 1.500 17 1.500 23-.5z" fill="var(--hair)" stroke="var(--ink)" stroke-width="2.200"/>
-    <path d="M100.500 28.500q21-2 41.500-3.500" stroke="var(--band)" stroke-width="5" stroke-linecap="butt"/>
+    <path class="hair" data-for="boy" d="M142 28c-1-11-9-17.500-20-17.500-13 0-22.500 9-22.500 23 0 9 3 16 7.500 20.500 2-2 3-5 3.500-8l3-1.500 1.500-9 4-7c8 1.500 17 1.500 23-.5z" fill="var(--hair)" stroke="var(--ink)" stroke-width="2.200"/>
+    <path data-for="boy" d="M100.500 28.500q21-2 41.500-3.500" stroke="var(--band)" stroke-width="5" stroke-linecap="butt"/>
+    <g data-for="girl">
+      <path class="hair" d="M142.500 29c0-12-9-18.500-20.500-18.500-13 0-22.500 9-22.500 23 0 6.500 2 12 5 16 4-2 7-5.500 8.500-10.500l3-2c5-2.500 9-6.500 11-11.500 4 3 9.500 4 15.500 3.500z" fill="var(--hair)" stroke="var(--ink)" stroke-width="2.200"/>
+      <path d="M101.500 18.500l-1 14" stroke="var(--ink)" stroke-width="7.500"/><path d="M101.500 18.500l-1 14" stroke="var(--band)" stroke-width="4"/>
+    </g>
     <path d="M121 39.500c-3.500-3-8-.5-7.500 3.500.4 3.500 4 5.500 6.500 3" fill="var(--skin)" stroke="var(--ink)" stroke-width="2"/>
   </g>
   ${part("nearArm", "var(--skin)")}${part("nearSleeve", "var(--shirt)")}
@@ -182,7 +190,7 @@ const kid = Object.fromEntries([...new Set([...$("jogKid").querySelectorAll("[cl
 const setAll = (name, key, value) => kid[name].forEach((node) => node.setAttribute(key, value));
 
 function drawLeg(side, phase, hipX, hipY) {
-  const [THIGH, SHIN] = [39, 38];
+  const [THIGH, SHIN] = [32.5, 32];
   // 前腳掌的位置和腳跟抬起的角度
   let x, y, heel;
   if (phase < 0.5) {
@@ -218,8 +226,8 @@ function drawArm(side, phase, x, y) {
   const swing = -Math.cos(TAU * (phase - 0.03)); // 手和同邊的腳前後相反
   const upper = -0.42 + 0.42 * swing;
   const fore = upper + 1.55 + 0.16 * swing;
-  const [elbowX, elbowY] = [x + 27 * Math.sin(upper), y + 27 * Math.cos(upper)];
-  const [handX, handY] = [elbowX + 24 * Math.sin(fore), elbowY + 24 * Math.cos(fore)];
+  const [elbowX, elbowY] = [x + 24 * Math.sin(upper), y + 24 * Math.cos(upper)];
+  const [handX, handY] = [elbowX + 21 * Math.sin(fore), elbowY + 21 * Math.cos(fore)];
   setAll(`${side}Arm`, "d", taper([x, y, 6.5], [elbowX, elbowY, 5.2]) + taper([elbowX, elbowY, 5.2], [handX, handY, 3.9]) + taper([handX, handY, 5.6], [handX + 3 * Math.sin(fore), handY + 3 * Math.cos(fore), 5.2]));
   setAll(`${side}Sleeve`, "d", taper([x, y, 8.2], [mix(x, elbowX, 0.55), mix(y, elbowY, 0.55), 8]));
 }
@@ -227,15 +235,16 @@ function drawKid(phase) {
   const other = (phase + 0.5) % 1;
   const sink = 2.2 * Math.cos(2 * TAU * (phase - 0.17)); // 踩穩時最低，換腳時最高
   const turn = 2.5 * Math.cos(TAU * phase); // 骨盆和肩膀互相反向扭轉
-  const hipY = 128.5 + sink;
+  const hipY = 128.5 + SHORT + sink;
   drawLeg("near", phase, 118 + turn, hipY);
   drawLeg("far", other, 121 - turn, hipY);
-  const shoulder = (x, y) => [119 + x - (y - 129) * LEAN, y + sink];
-  drawArm("near", phase, ...shoulder(-2 - turn, 75));
-  drawArm("far", other, ...shoulder(6 + turn, 75));
-  setAll("body", "transform", `translate(0 ${fix(sink - 2)}) rotate(${fix((LEAN * 180) / Math.PI)} 119 129)`);
-  setAll("head", "transform", `translate(${fix(75 * LEAN)} ${fix(sink * 0.75 - 1)}) rotate(${fix(1.2 * Math.cos(2 * TAU * (phase - 0.25)))} 120 60)`);
+  const shoulder = (x, y) => [119 + x - (y - 129) * LEAN, y + SHORT + sink];
+  drawArm("near", phase, ...shoulder(-4 - turn, 75));
+  drawArm("far", other, ...shoulder(5 + turn, 75));
+  setAll("body", "transform", `translate(0 ${fix(SHORT + sink - 2)}) rotate(${fix((LEAN * 180) / Math.PI)} 119 129)`);
+  setAll("head", "transform", `translate(${fix(120 + 75 * LEAN)} ${fix(62 + SHORT + sink * 0.75 - 1)}) rotate(${fix(1.2 * Math.cos(2 * TAU * (phase - 0.25)) - 2)}) scale(${HEAD}) translate(-120 -62)`);
   setAll("hair", "transform", `translate(0 ${fix(-0.5 * Math.cos(2 * TAU * (phase - 0.3)))})`);
+  setAll("tail", "transform", `rotate(${fix(4 + 9 * Math.cos(2 * TAU * (phase - 0.42)))} 101 26)`); // 馬尾比身體慢半拍甩動
   setAll("shade", "rx", fix(33 + sink));
   setAll("road", "stroke-dashoffset", fix(4 * STRIDE * phase));
 }
@@ -249,6 +258,28 @@ function animateKid() {
 }
 
 /* ---------- 視窗 ---------- */
+// 小男生、小女生畫在同一張圖裡，由 dialogs.css 依 data-kid 顯示
+function showKid() {
+  $("jogKid").dataset.kid = state.jogKid;
+  $("jogKid").setAttribute("aria-label", `${JOG_KIDS[state.jogKid]}跟著節拍慢跑`);
+  for (const button of $("jogKids").children) button.setAttribute("aria-pressed", button.value === state.jogKid);
+}
+$("jogKids").append(
+  ...Object.entries(JOG_KIDS).map(([value, textContent]) =>
+    el("button", {
+      type: "button",
+      className: "box",
+      value,
+      textContent,
+      onclick: () => {
+        state.jogKid = value;
+        showKid();
+        save();
+      },
+    }),
+  ),
+);
+showKid();
 $("jogTimes").append(
   ...JOG_TIMES.map((minutes) => {
     const button = el("button", { type: "button", "aria-label": `跑 ${minutes} 分鐘` }, dialIcon(minutes / 60), `${minutes} 分`);

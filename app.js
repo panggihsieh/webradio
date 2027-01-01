@@ -56,6 +56,7 @@ const state = {
   timerSound: "eagle",
   jog: 30, // 超慢跑幾分鐘
   jogVolume: 60, // 節拍平常的音量
+  jogKid: "boy", // 動畫人物：boy 小男生、girl 小女生
   jogRatio: 60, // 電台播放時，節拍降到平常的幾 %
   jogDay: null, // 今天超慢跑了多久 { date: "YYYY-MM-DD", ms }，隔天重新算
   sleep: 30, // 播放幾分鐘後自動停止；0 是一直播
@@ -1085,6 +1086,7 @@ const SOUNDS = [
   ["水聲", { waterfall: "瀑布", spring: "泉水", waves: "海浪" }],
   ["海洋", { whale: "鯨魚", dolphin: "海豚" }],
 ];
+const JOG_KIDS = { boy: "小男生", girl: "小女生" };
 const JOG_RATIOS = [20, 40, 60, 80, 100];
 const isSound = (name) => SOUNDS.some(([, list]) => Object.hasOwn(list, name));
 const soundRows = (make) => SOUNDS.map(([kind, list]) => el("div", { className: "sound-row", role: "group", ariaLabel: kind }, el("span", { textContent: kind }), ...Object.entries(list).map(([id, name]) => make(id, name))));
