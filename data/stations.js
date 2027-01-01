@@ -77,7 +77,7 @@ const STATIONS = [
   { group: "兒童", area: "澳洲", city: "雪梨", cc: "AU", name: "ABC Kids listen", url: "https://streaming.abc-cdn.net.au/audio/hls/abckids.m3u8" },
   { group: "兒童", area: "英國", city: "倫敦", cc: "GB", name: "Fun Kids", url: "https://listen-funkids.sharp-stream.com/funkids.mp3" },
   { group: "兒童", area: "英國", city: "倫敦", cc: "GB", name: "Fun Kids Junior", url: "https://listen-funkids.sharp-stream.com/funkidsjunior.mp3" },
-  { group: "兒童", area: "阿拉伯聯合大公國", city: "杜拜", cc: "AE", name: "Fun Radio For Kids 睡前故事", url: "https://drive.uber.radio/uber/forkidzbedtimestories/icecast.audio" },
+  { group: "兒童", area: "阿拉伯聯合大公國", city: "杜拜", cc: "AE", name: "Fun Radio For Kids 睡前故事", first: true, url: "https://drive.uber.radio/uber/forkidzbedtimestories/icecast.audio" },
   { group: "兒童", area: "中國", cc: "CN", name: "蛤蜊講故事", url: "https://rscdn.ajmide.com/r_2951/nglive_2951.m3u8" },
   { group: "兒童", area: "法國", city: "巴黎", cc: "FR", name: "Mon Petit France Inter", url: "https://stream.radiofrance.fr/monpetitfranceinter/monpetitfranceinter_hifi.m3u8" },
   { group: "兒童", area: "德國", city: "科隆", cc: "DE", name: "Mausradio", url: "https://wdr-diemaus-live.icecastssl.wdr.de/wdr/diemaus/live/mp3/128/stream.mp3" },
