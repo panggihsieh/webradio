@@ -52,6 +52,7 @@ const state = {
   keepAwake: true,
   translate: true, // 字幕自動翻譯
   timerSound: "eagle",
+  sleep: 30, // 播放幾分鐘後自動停止；0 是一直播
   mood: null, // 今日心情 { date: "YYYY-MM-DD", id }
   timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready
   forecast: null, // { place, at, daily }
@@ -145,6 +146,7 @@ function tick(force) {
   const now = new Date();
   checkAlarms(now);
   checkTimer();
+  checkSleep();
   const minute = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const day = dateKey(now);
   if (force || minute !== shownMinute) {
@@ -393,6 +395,8 @@ let status = "stopped"; // stopped | loading | playing | error
 let retries = 0;
 let countPlay = false; // 真的播出聲音才算一次收聽
 let timer = 0;
+let sleepEnd = 0; // 定時停止的時刻；0 是沒有在倒數
+let sleepDone = false; // 是定時到了才停的
 
 // 古典電台另外標出類型，例如「歌劇 · 法國」
 const placeOf = (s) => (s.kind ? `${s.kind} · ${s.area}` : s.area);
@@ -418,7 +422,7 @@ function selectStation(url) {
 
 function renderRadio() {
   const s = currentStation();
-  const text = { stopped: "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
+  const text = { stopped: sleepDone ? "定時已到，停止播放" : "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
   $("radioMeta").textContent = `${s.group} · ${placeOf(s)} / ${text}`;
   $("stationArea").textContent = $("radioMeta").textContent;
   $("radioName").textContent = s.name;
@@ -440,6 +444,7 @@ function renderRadio() {
 function setStatus(next) {
   status = next;
   renderRadio();
+  renderSleep();
   closePlaceSoon();
 }
 
@@ -613,6 +618,7 @@ function disconnect() {
 function stop() {
   disconnect();
   retries = 0;
+  sleepEnd = 0;
   setStatus("stopped");
 }
 async function connect() {
@@ -675,12 +681,15 @@ function fail(id) {
     timer = setTimeout(connect, 1500 * retries);
   } else {
     retries = 0;
+    sleepEnd = 0;
     setStatus("error");
   }
 }
 function start(url) {
   retries = 0;
   countPlay = true;
+  sleepDone = false;
+  if (!sleepEnd) startSleep(); // 換台時繼續原來的倒數
   if (url) selectStation(url);
   connect();
 }
@@ -695,6 +704,25 @@ function step(offset) {
     playWithPlace(next);
   }
 }
+/* 定時停止：開始播放就倒數，時間到停止播放；點別的時間就改，再點一次取消 */
+const SLEEP_TIMES = [10, 20, 30, 60, 180, 240];
+const startSleep = () => (sleepEnd = state.sleep ? Date.now() + state.sleep * 60000 : 0);
+function renderSleep() {
+  for (const button of $("sleep").children) {
+    const on = Number(button.dataset.minutes) === state.sleep;
+    const left = on && sleepEnd ? timeText(Math.max(0, sleepEnd - Date.now())) : "";
+    button.setAttribute("aria-pressed", on);
+    button.classList.toggle("counting", Boolean(left));
+    button.lastChild.textContent = left || button.dataset.name;
+  }
+}
+function checkSleep() {
+  if (!sleepEnd) return;
+  if (Date.now() < sleepEnd) return renderSleep();
+  sleepDone = true;
+  stop();
+}
+audio.addEventListener("timeupdate", () => sleepEnd && Date.now() >= sleepEnd && checkSleep()); // 背景分頁的計時器較慢，播放中另外檢查
 const toggle = () => (status === "playing" || status === "loading" ? stop() : playWithPlace(currentStation()));
 $("play").onclick = toggle;
 $("radioStar").onclick = () => toggleStar(currentStation());
@@ -1755,12 +1783,13 @@ function dialIcon(part) {
 }
 
 const timerMs = () => (!state.timer ? 0 : state.timer.end ? Math.max(0, state.timer.end - Date.now()) : state.timer.left);
-function timerText() {
-  const seconds = Math.ceil(timerMs() / 1000);
+function timeText(ms) {
+  const seconds = Math.ceil(ms / 1000);
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor(seconds / 60) % 60;
   return `${hours ? `${hours}:${pad(minutes)}` : pad(minutes)}:${pad(seconds % 60)}`;
 }
+const timerText = () => timeText(timerMs());
 function renderTimer() {
   const { timer } = state;
   $("timerLeft").textContent = timerText();
@@ -1791,6 +1820,24 @@ function checkTimer() {
   }
   renderTimer();
 }
+// 一小時以內用鐘面塗滿的比例表示，幾小時的把數字寫在鐘面裡
+const hourIcon = (hours) => svg(`${stroke('<circle cx="12" cy="12" r="10.800"/>')}<text x="12" y="18" text-anchor="middle" font-size="17" font-weight="700" fill="currentColor">${hours}</text>`);
+$("sleep").append(
+  ...SLEEP_TIMES.map((minutes) => {
+    const [name, whole] = minutes < 60 ? [`${minutes}分`, `${minutes} 分鐘`] : ["小時", `${minutes / 60} 小時`];
+    const button = el("button", { type: "button", className: "box", title: `播放 ${whole}後自動停止；再點一次取消`, "aria-label": `播放 ${whole}後停止` }, minutes < 60 ? dialIcon(minutes / 60) : hourIcon(minutes / 60), el("span"));
+    button.dataset.minutes = minutes;
+    button.dataset.name = name;
+    button.onclick = () => {
+      state.sleep = state.sleep === minutes ? 0 : minutes;
+      save();
+      if (status === "playing" || status === "loading") startSleep();
+      renderSleep();
+    };
+    return button;
+  }),
+);
+renderSleep();
 $("openTimer").append(svg(TIMER_ICON), el("span"));
 $("openTimer").setAttribute("aria-label", "倒數計時器");
 $("timerAdd").append(
