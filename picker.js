@@ -227,7 +227,6 @@ const isText = (v, max = 300) => typeof v === "string" && v.length <= max;
 const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const isPercent = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
 const isFlag = (v) => typeof v === "boolean";
-const isSound = (v) => ["eagle", "frogs"].includes(v);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const isStream = (v) => {
@@ -261,7 +260,7 @@ const IMPORTS = {
   heard: keepEntries(([url, at]) => isStream(url) && Number.isInteger(at) && at > 0),
   plays: keepEntries(([url, count]) => isStream(url) && Number.isInteger(count) && count > 0),
   events: keep((e) => isObject(e) && isText(e.id) && isDate(e.date) && (e.time === "" || isTime(e.time)) && isText(e.text, 1000)),
-  alarms: keep((a) => isObject(a) && isTime(a.time) && isFlag(a.on) && isText(a.text ?? "", 1000) && ["eagle", "frogs", "voice", "silent", undefined].includes(a.sound)),
+  alarms: keep((a) => isObject(a) && isTime(a.time) && isFlag(a.on) && isText(a.text ?? "", 1000) && (isSound(a.sound) || ["voice", "silent", undefined].includes(a.sound))),
   alarmVolume: only(isPercent),
   chime: only((v) => ["0", "1", "2"].includes(v)),
   keepAwake: only(isFlag),

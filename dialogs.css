@@ -119,12 +119,16 @@ span.runner > svg { display: block; width: 672px; height: 56px; will-change: tra
 .timer-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 14px 0; }
 .timer-actions .box { min-height: 60px; font-size: 22px; }
 .timer-actions [aria-disabled="true"] { opacity: .4; cursor: default; }
-.sound-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 10px; padding: 0; border: 0; }
-.try-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+/* 聲音分類，一類一排 */
+.sound-rows { display: grid; gap: 8px; }
+.sound-row { display: grid; grid-template-columns: 2.4em repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; }
+.sound-row .box { min-height: 48px; padding: 0 2px; }
+.sound-pick { margin: 0 0 10px; padding: 0; border: 0; }
+.try-timer { display: grid; margin-bottom: 14px; }
 .sound-pick legend { padding: 0 0 6px; }
 .sound-pick label { position: relative; }
 .sound-pick input { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
-.sound-pick span { display: grid; place-items: center; min-height: 48px; border: 1.5px solid var(--accent); border-radius: 7px; }
+.sound-pick input + span { text-align: center; display: grid; place-items: center; min-height: 48px; border: 1.5px solid var(--accent); border-radius: 7px; }
 .sound-pick input:checked + span { background: var(--accent); color: var(--accent-ink); }
 .sound-pick input:focus-visible + span { outline: 3px solid #1a73e8; outline-offset: 2px; }
 .ring[open] { display: grid; justify-items: center; gap: 16px; width: min(440px, calc(100vw - 24px)); padding: 32px 20px; text-align: center; }
@@ -280,11 +284,11 @@ summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
 .group-card small { font-size: 16px; font-weight: 400; }
 .station-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; margin-top: 14px; }
 .station-cards .empty { grid-column: 1 / -1; }
-.station-card { display: grid; grid-template-columns: minmax(0, 1fr) 44px; border: 1.5px solid var(--accent); border-radius: 9px; overflow: hidden; }
+.station-card { display: grid; grid-template-columns: minmax(0, 1fr) 54px; border: 1.5px solid var(--accent); border-radius: 9px; overflow: hidden; }
 .pick { min-height: 76px; padding: 10px 8px; font-size: 17px; overflow-wrap: anywhere; }
 .pick small { display: block; margin-top: 3px; font-size: 14px; }
 .star { display: grid; place-items: center; }
-.star svg { width: 25px; height: 25px; }
+.star svg { width: 36px; height: 36px; }
 .station-cards .note { grid-column: 1 / -1; }
 .station-card .del { grid-column: 1 / -1; min-height: 40px; border-top: 1px solid var(--accent); font-size: 15px; text-decoration: underline; }
 .group-card:hover { text-decoration: underline; }

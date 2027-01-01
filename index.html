@@ -36,35 +36,35 @@
 <meta name="theme-color" content="#ffffff">
 <!-- 有些電台會轉址到 http，自動改走 https，字幕才讀得到 -->
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
-<link rel="icon" href="icon-32.png?v=0.34.0" type="image/png" sizes="32x32">
-<link rel="icon" href="icon-192.png?v=0.34.0" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.34.0">
-<link rel="manifest" href="manifest.webmanifest?v=0.34.0">
-<link rel="stylesheet" href="style.css?v=0.34.0">
+<link rel="icon" href="icon-32.png?v=0.35.0" type="image/png" sizes="32x32">
+<link rel="icon" href="icon-192.png?v=0.35.0" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.35.0">
+<link rel="manifest" href="manifest.webmanifest?v=0.35.0">
+<link rel="stylesheet" href="style.css?v=0.35.0">
 <!-- 視窗的樣式不擋首頁，先顯示首頁再套用 -->
-<link rel="stylesheet" href="dialogs.css?v=0.34.0" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="dialogs.css?v=0.35.0" media="print" onload="this.media='all'">
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <script>
   // 先套用選過的配色，程式下載完之前才不會閃一下白底
   try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("webradio-dashboard")).theme || "mono"; } catch {}
 </script>
 <!-- 只放首頁要用的，defer 讓它們同時下載；其他都由 app.js 在點開時才載入 -->
-<script defer src="data/towns.js?v=0.34.0"></script>
-<script defer src="data/stations.js?v=0.34.0"></script>
-<script defer src="solar.js?v=0.34.0"></script>
-<script defer src="app.js?v=0.34.0"></script>
+<script defer src="data/towns.js?v=0.35.0"></script>
+<script defer src="data/stations.js?v=0.35.0"></script>
+<script defer src="solar.js?v=0.35.0"></script>
+<script defer src="app.js?v=0.35.0"></script>
 </head>
 <body>
 <main class="board">
   <header class="top">
-    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.34.0" alt=""></button>
+    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.35.0" alt=""></button>
     <button id="openTheme" class="theme-button" type="button" aria-label="版面配色" title="版面配色"></button>
     <h1 class="title">
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.34.0 可重新登頂</p>
+      <p>v0.35.0 新增十種聲音</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.webp" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -278,7 +278,7 @@
 
 <dialog id="qrDialog" aria-labelledby="qrTitle">
   <div class="dlg-head"><h2 id="qrTitle">用手機掃描開啟</h2><button class="box" type="button" data-close>關閉</button></div>
-  <img src="qr.svg?v=0.34.0" alt="網路收音機網址的 QR Code">
+  <img src="qr.svg?v=0.35.0" alt="網路收音機網址的 QR Code">
   <p><a href="https://panggihsieh.github.io/webradio/">panggihsieh.github.io/webradio</a></p>
 </dialog>
 
@@ -299,12 +299,10 @@
     <label>整點報時<select id="chime"><option value="0">關</option><option value="1">7–22 時</option><option value="2">全天</option></select></label>
     <label>鬧鐘音量 <span id="alarmVolumeText"></span><input id="alarmVolume" type="range" min="10" max="100" step="5"></label>
     <label class="check"><input id="keepAwake" type="checkbox">鬧鐘開啟時，保持螢幕不關閉</label>
-    <div class="form-row">
-      <button class="box" type="button" data-try="eagle">試聽大冠鷲</button>
-      <button class="box" type="button" data-try="frogs">試聽蛙鳴</button>
-    </div>
+    <p>試聽</p>
+    <div id="trySounds" class="sound-rows"></div>
     <p class="note">每天響一分鐘，響完電台會繼續播放。語音由裝置內建的中文語音唸出，沒有中文語音時改用大冠鷲。這個網頁必須開著，裝置也不能休眠，鬧鐘才會響。重新開啟網頁後，請先在畫面上點一下，瀏覽器才允許發出聲音。</p>
-    <p class="note">聲音是台灣野外的實地錄音，經剪接混音，<a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY 4.0</a>：大冠鷲 <a href="https://www.inaturalist.org/observations/339711933" target="_blank" rel="noopener">胡正恆</a>；台北樹蛙 <a href="https://www.inaturalist.org/observations/335174087" target="_blank" rel="noopener">Yung-Lun Lin</a>；小雨蛙 <a href="https://www.inaturalist.org/observations/361977908" target="_blank" rel="noopener">呂一起</a>。</p>
+    <p class="note">聲音都是野外的實地錄音，經剪接和降噪。<a href="sounds/" target="_blank" rel="noopener">看每種聲音在哪裡錄、誰錄的</a></p>
   </div>
 </dialog>
 
@@ -333,15 +331,10 @@
     <button id="timerReset" class="box" type="button">歸零</button>
     <button id="timerGo" class="box solid" type="button"></button>
   </div>
-  <fieldset id="timerSound" class="sound-pick">
+  <fieldset id="timerSound" class="sound-rows sound-pick">
     <legend>時間到的聲音</legend>
-    <label><input type="radio" name="timerSound" value="eagle"><span>大冠鷲</span></label>
-    <label><input type="radio" name="timerSound" value="frogs"><span>蛙鳴</span></label>
   </fieldset>
-  <div class="try-pair">
-    <button class="box" type="button" data-try="eagle">試聽大冠鷲</button>
-    <button class="box" type="button" data-try="frogs">試聽蛙鳴</button>
-  </div>
+  <div id="tryTimer" class="try-timer"></div>
   <p class="note">時間到會響一分鐘，音量和鬧鐘相同。這個網頁必須開著才會響。</p>
 </dialog>
 

@@ -24,7 +24,17 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 - three.js、hls.js 由 jsDelivr 載入，分別為 MIT、Apache-2.0
 - 天氣資料由 Open-Meteo 提供，CC BY 4.0  https://open-meteo.com/
 - 電台內容與名稱屬各電台所有
-- 鈴聲 sounds/ 由 iNaturalist 的台灣野外錄音剪接、降噪、混音而成，原錄音皆為 CC BY 4.0
-  大冠鷲：胡正恆 (Jackson Hu)  https://www.inaturalist.org/observations/339711933
-  台北樹蛙：Yung-Lun Lin  https://www.inaturalist.org/observations/335174087
-  小雨蛙：呂一起 (Lyu yi-chi)  https://www.inaturalist.org/observations/361977908
+- 鈴聲 sounds/ 由野外錄音剪接、降噪、循環、混音而成，原錄音的作者與授權：
+  大冠鷲：胡正恆  CC BY 4.0  https://www.inaturalist.org/observations/339711933
+  冠羽畫眉：Smile Taiwan  CC BY-NC 4.0  https://www.inaturalist.org/observations/340390174
+  五色鳥：abujudy  CC BY-NC 4.0  https://www.inaturalist.org/observations/187357769
+  蟬鳴：chiuluan  CC BY 4.0  https://www.inaturalist.org/observations/300453154
+  蟋蟀：MIMI  CC BY 4.0  https://www.inaturalist.org/observations/334373929
+  螽斯：呂一起  CC BY 4.0  https://www.inaturalist.org/observations/388767268
+  蛙鳴（台北樹蛙）：Yung-Lun Lin  CC BY 4.0  https://www.inaturalist.org/observations/335174087
+  蛙鳴（小雨蛙）：呂一起  CC BY 4.0  https://www.inaturalist.org/observations/361977908
+  瀑布：吳燦政  CC BY 3.0  https://archive.org/details/aporee_34308_39440
+  泉水：吳燦政  CC BY 3.0  https://archive.org/details/aporee_33235_38216
+  海浪：吳燦政  CC BY 3.0  https://archive.org/details/aporee_25165_29194
+  鯨魚：Jonathan Kade  CC BY 4.0  https://www.inaturalist.org/observations/199040579
+  海豚：tunicatedreamz  CC BY 4.0  https://www.inaturalist.org/observations/284658583

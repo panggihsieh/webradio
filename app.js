@@ -43,7 +43,7 @@ const state = {
   shows: [], // 收藏的 Podcast 節目編號
   heard: {}, // Podcast 聽到第幾秒：{ 網址: 秒數 }，聽完的不留
   events: [], // [{ id, date: "YYYY-MM-DD", time: "HH:MM" | "", text }]
-  // text 是提醒文字；sound 是 eagle 大冠鷲、frogs 蛙鳴、voice 語音唸出、silent 靜音只顯示文字
+  // text 是提醒文字；sound 是 SOUNDS 裡的名稱，或 voice 語音唸出、silent 靜音只顯示文字
   alarms: [
     { time: "06:30", on: false, text: "", sound: "eagle" },
     { time: "07:00", on: false, text: "", sound: "eagle" },
@@ -1075,7 +1075,16 @@ let jogging = false; // 超慢跑進行中，由 jog.js 控制
 const bellWanted = () => alarmsWanted() || Boolean(state.timer?.end) || jogging;
 
 const RING_TIME = 60000;
-const TRY_TEXT = { eagle: "試聽大冠鷲", frogs: "試聽蛙鳴" };
+// 聲音分類，一類一排；檔案是 sounds/名稱.mp3（一分鐘）和 sounds/名稱-short.mp3（試聽）
+const SOUNDS = [
+  ["鳥類", { eagle: "大冠鷲", yuhina: "冠羽畫眉", barbet: "五色鳥" }],
+  ["昆蟲", { cicada: "蟬鳴", cricket: "蟋蟀", katydid: "螽斯" }],
+  ["蛙類", { frogs: "蛙鳴" }],
+  ["水聲", { waterfall: "瀑布", spring: "泉水", waves: "海浪" }],
+  ["海洋", { whale: "鯨魚", dolphin: "海豚" }],
+];
+const isSound = (name) => SOUNDS.some(([, list]) => Object.hasOwn(list, name));
+const soundRows = (make) => SOUNDS.map(([kind, list]) => el("div", { className: "sound-row", role: "group", ariaLabel: kind }, el("span", { textContent: kind }), ...Object.entries(list).map(([id, name]) => make(id, name))));
 let ringTimer = 0;
 let speaking = null;
 let trying = false; // 正在試聽
@@ -1098,7 +1107,7 @@ function stopBell() {
   speaking = null;
   window.speechSynthesis?.cancel();
   renderVolume();
-  for (const button of document.querySelectorAll("[data-try]")) button.textContent = TRY_TEXT[button.dataset.try];
+  for (const button of document.querySelectorAll("[data-try]")) button.textContent = button.dataset.name;
 }
 bell.onended = () => {
   stopBell();
@@ -1147,8 +1156,9 @@ function ring(title, { text = "", sound = "eagle", spoken = title } = {}) {
   const nature = () => {
     speaking = null;
     clearTimeout(ringTimer);
-    playBell(sound === "frogs" ? "frogs" : "eagle").catch((error) => {
+    playBell(isSound(sound) ? sound : "eagle").catch((error) => {
       if (error.name === "AbortError") return;
+      if (sound !== "eagle" && error.name !== "NotAllowedError") return ring(title, { text, spoken }); // 這個聲音載不到，改用大冠鷲
       stopBell();
       $("ringNote").hidden = false;
     });
@@ -1265,12 +1275,12 @@ function renderAlarmCards() {
     ),
   );
 }
-const ALARM_SOUNDS = { eagle: "大冠鷲", frogs: "蛙鳴", voice: "語音唸出", silent: "靜音，只顯示文字" };
 function alarmForm(alarm, i) {
   const label = `第 ${i + 1} 組鬧鐘的`;
   const time = el("input", { type: "time", value: alarm.time, "aria-label": `${label}時間` });
   const sound = el("select", { "aria-label": `${label}聲音` });
-  sound.append(...Object.entries(ALARM_SOUNDS).map(([value, textContent]) => el("option", { value, textContent })));
+  const options = (list) => Object.entries(list).map(([value, textContent]) => el("option", { value, textContent }));
+  sound.append(...SOUNDS.map(([label, list]) => el("optgroup", { label }, ...options(list))), el("optgroup", { label: "其他" }, ...options({ voice: "語音唸出", silent: "靜音，只顯示文字" })));
   sound.value = alarm.sound || "eagle";
   const text = el("input", {
     type: "text",
@@ -1303,6 +1313,7 @@ function renderAlarms() {
       renderJogCard();
     })
     .catch(() => {});
+  if (!$("trySounds").firstChild) $("trySounds").append(...soundRows((id, name) => tryButton(name, () => id)));
   renderAlarmCards();
   $("alarmForms").replaceChildren(...state.alarms.map(alarmForm));
   $("chime").value = state.chime;
@@ -1330,15 +1341,19 @@ $("keepAwake").onchange = (e) => {
   state.keepAwake = e.target.checked;
   alarmsChanged();
 };
-for (const button of document.querySelectorAll("[data-try]")) {
+function tryButton(name, sound) {
+  const button = el("button", { type: "button", className: "box", textContent: name });
+  button.dataset.try = "";
+  button.dataset.name = name;
   button.onclick = () => {
-    const again = trying && button.textContent === "停止試聽";
+    const again = trying && button.textContent === "停止";
     stopBell();
     if (again) return;
     trying = true;
-    button.textContent = "停止試聽";
-    playBell(`${button.dataset.try}-short`).catch((error) => error.name !== "AbortError" && stopBell());
+    button.textContent = "停止";
+    playBell(`${sound()}-short`).catch((error) => error.name !== "AbortError" && stopBell());
   };
+  return button;
 }
 // 關閉事件會晚一點才到，那時可能已經換成別的聲音，所以各視窗只停自己的聲音
 for (const id of ["alarmsDialog", "timerDialog"]) $(id).onclose = () => trying && !$(id).open && stopBell();
@@ -1437,13 +1452,17 @@ $("timerGo").onclick = () => {
   setTimer(state.timer.end ? { left: Math.max(1000, timerMs()) } : { end: Date.now() + timerMs() });
 };
 $("timerReset").onclick = () => setTimer(null);
-$("timerSound").querySelector(`[value="${state.timerSound}"]`).checked = true;
 $("timerSound").onchange = (e) => {
+  if (trying) stopBell();
   state.timerSound = e.target.value;
   save();
 };
 $("openTimer").onclick = () => {
   renderTimer();
+  if (!$("tryTimer").firstChild) {
+    $("timerSound").append(...soundRows((value, textContent) => el("label", {}, el("input", { type: "radio", name: "timerSound", value, checked: value === state.timerSound }), el("span", { textContent }))));
+    $("tryTimer").append(tryButton("試聽選好的聲音", () => state.timerSound));
+  }
   $("timerDialog").showModal();
 };
 
