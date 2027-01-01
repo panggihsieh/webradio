@@ -1904,6 +1904,7 @@ $("themes").append(
   }),
 );
 $("openQr").onclick = () => $("qrDialog").showModal();
+$("closeInapp").onclick = () => delete document.documentElement.dataset.inapp;
 $("openTheme").onclick = () => $("themeDialog").showModal();
 $("setHours").value = state.hours;
 $("setHours").onchange = (e) => {
