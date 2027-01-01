@@ -318,6 +318,7 @@ function openWith(id, files, open) {
 const PLACE_FILES = ["data/countries.js", "place.js"];
 openWith("openSolar", ["orbit.js"], () => openSolar());
 openWith("openStations", [...PLACE_FILES, "jogcard.js", "picker.js"], () => openPicker());
+openWith("openJogging", ["jog.js"], () => openJog());
 openWith("openMap", ["places.js"], () => openPlaces());
 
 $("openMood").onclick = () => $("moodDialog").showModal();
@@ -1231,10 +1232,17 @@ function renderAlarmButton() {
   const current = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   times.sort();
   const next = times.find((t) => t > current) || times[0];
-  const text = jogging ? timeText(jogLeft()) : !alarmsWanted() ? "" : !bellReady ? "點一下" : next || "整點";
+  const text = !alarmsWanted() ? "" : !bellReady ? "點一下" : next || "整點";
   $("openAlarms").replaceChildren(svg(BELL_ICON), el("span", { textContent: text }));
-  $("openAlarms").classList.toggle("on", alarmsWanted() || jogging);
+  $("openAlarms").classList.toggle("on", alarmsWanted());
   $("openAlarms").setAttribute("aria-label", next ? `鬧鐘，下一次 ${next}` : "鬧鐘");
+}
+// 超慢跑的入口：跑的時候顯示剩下的時間，程式點了才載入
+const JOG_ICON = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.500" cy="3.700" r="2.700" fill="currentColor" stroke="none"/><path stroke-width="3" d="M12.600 9L11.800 14"/><path d="M12.600 8.600L8.600 10.400 8.800 13.200M12.900 8.800L15.300 12 18.600 10.800"/><path d="M11.800 14.200L15.200 16.800 13.800 21.800 16.400 22M11.600 14.400L10.600 18.400 6.600 19.600 6.200 21.600"/><path stroke-width="1.5" d="M2.500 8h3M1.500 12h3.500M2.500 16h3"/></g>';
+$("openJogging").append(svg(JOG_ICON), el("span"));
+function renderJogButton() {
+  $("openJogging").lastChild.textContent = jogging ? timeText(jogLeft()) : "";
+  $("openJogging").classList.toggle("on", jogging);
 }
 function alarmsChanged() {
   save();

@@ -285,7 +285,7 @@ svg { fill: currentColor; display: block; }
 
 /* 電台 */
 .radio { position: relative; height: calc(254 * var(--u)); padding-top: calc(14 * var(--u)); border-bottom: calc(4 * var(--u)) solid var(--blue); }
-.radio-info { width: calc(520 * var(--u) + var(--w)); }
+.radio-info { width: calc(446 * var(--u) + var(--w)); }
 #radioMeta, #radioName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .radio-title { display: flex; align-items: center; }
 #radioName { min-width: 0; }
@@ -310,6 +310,7 @@ svg { fill: currentColor; display: block; }
 .mini span:empty { display: none; }
 .mini:has(span:not(:empty)) svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
 #openAlarms.on path { fill: currentColor; }
+#openJogging.on { background: var(--accent); color: var(--accent-ink); }
 .controls { position: absolute; top: calc(92 * var(--u)); left: calc(.5 * var(--w)); width: calc(800 * var(--u)); height: calc(50 * var(--u)); }
 .controls > * { position: absolute; top: 0; height: calc(50 * var(--u)); }
 .skip { color: var(--accent); width: calc(64 * var(--u)); display: grid; place-items: center; }

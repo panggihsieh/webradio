@@ -96,7 +96,7 @@ function renderJog() {
     button.disabled = Number(button.dataset.minutes) * JOG_MINUTE <= done; // 已經跑超過的時間不能選
   }
   window.renderJogCard?.();
-  renderAlarmButton();
+  renderJogButton();
 }
 function setJogging(on) {
   run.done = jogDone();
