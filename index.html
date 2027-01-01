@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0.17.0">
+<link rel="stylesheet" href="style.css?v=0.18.0">
 </head>
 <body>
 <main class="board">
@@ -19,7 +19,7 @@
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.17.0 網路收音機</p>
+      <p>v0.18.0 網路收音機</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -31,8 +31,10 @@
       <span class="digit"></span><span class="digit"></span>
     </time>
     <div class="lunar">
-      <p><small>農曆</small> <span id="lunarMonth"></span></p>
-      <p id="lunarDay" class="lunar-day"></p>
+      <button id="openSolar" type="button" title="二十四節氣：看地球現在繞到哪裡">
+        <span class="lunar-month"><small>農曆</small> <span id="lunarMonth"></span></span>
+        <span class="lunar-row"><span id="lunarDay" class="lunar-day"></span><span id="lunarTerm" class="lunar-term"></span></span>
+      </button>
       <div class="mood-row">
         <p id="ampm" class="ampm" hidden></p>
         <button id="openMood" class="mood" type="button"></button>
@@ -78,6 +80,7 @@
       <label for="volume">音量</label>
       <button id="volDown" type="button" aria-label="降低音量">−</button>
       <input id="volume" type="range" min="0" max="100" step="1">
+      <div id="volKnob" class="knob" aria-hidden="true"><span><i></i><svg viewBox="0 0 24 24"><path d="M9 14V4.5a1.5 1.5 0 0 1 3 0V11V9.5a1.5 1.5 0 0 1 3 0V12v-1a1.5 1.5 0 0 1 3 0v2v-.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2.2a5 5 0 0 1-4-2L5.3 15.7a1.5 1.5 0 0 1 2.3-1.9L9 15.3z"/><path class="ticks" d="M5.5 5.5L3.6 4.4M15.5 5.5l1.9-1.1"/></svg></span></div>
       <button id="volUp" type="button" aria-label="提高音量">＋</button>
       <output id="volText" for="volume"></output>
       <button id="mute" type="button" aria-pressed="false">靜音</button>
@@ -96,6 +99,19 @@
     <div id="forecast" class="forecast" aria-live="polite"></div>
   </section>
 </main>
+
+<dialog id="solarDialog" aria-labelledby="solarTitle">
+  <h2 id="solarTitle"></h2>
+  <p id="solarText" role="status"></p>
+  <div id="solarStage" class="map"><p class="empty">3D 圖載入中…</p></div>
+  <p class="note">點節氣可以移動地球，拖曳可以換角度；紅點是台灣。四季來自地軸傾斜，不是離太陽遠近：地球一月初反而最近。橢圓畫得比真實誇張，大小和距離也是示意；春分、秋分是斜著看，傾斜角會顯得較小。</p>
+  <div class="dlg-foot">
+    <button id="solarPrev" class="box" type="button">上一節氣</button>
+    <button id="solarToday" class="box" type="button">今天</button>
+    <button id="solarNext" class="box" type="button">下一節氣</button>
+    <button class="box solid" type="button" data-close>關閉</button>
+  </div>
+</dialog>
 
 <dialog id="stationDialog" aria-labelledby="stationPlace">
   <h2 id="stationPlace"></h2>
@@ -240,11 +256,12 @@
   </div>
 </dialog>
 
-<script src="data/towns.js?v=0.17.0"></script>
-<script src="data/map.js?v=0.17.0"></script>
-<script src="data/stations.js?v=0.17.0"></script>
-<script src="data/countries.js?v=0.17.0"></script>
-<script src="map.js?v=0.17.0"></script>
-<script src="app.js?v=0.17.0"></script>
+<script src="data/towns.js?v=0.18.0"></script>
+<script src="data/map.js?v=0.18.0"></script>
+<script src="data/stations.js?v=0.18.0"></script>
+<script src="data/countries.js?v=0.18.0"></script>
+<script src="map.js?v=0.18.0"></script>
+<script src="solar.js?v=0.18.0"></script>
+<script src="app.js?v=0.18.0"></script>
 </body>
 </html>

@@ -145,6 +145,7 @@ function tick(force) {
     const l = lunar(now);
     $("lunarMonth").textContent = l.month;
     $("lunarDay").textContent = `${l.day}日`;
+    $("lunarTerm").textContent = TERMS[termOf(now)];
     renderMood();
     if (followToday) showToday();
     else renderCalendar();
@@ -191,6 +192,52 @@ $("moods").append(
     return button;
   }),
 );
+/* ---------- 二十四節氣：點農曆才載入 3D 太陽與地球 ---------- */
+let orbit = null;
+let solarDate = null; // 正在看的時刻；null 表示今天
+// 台灣（北緯 23.7 度）的白天長度，單位是分鐘
+function daylight(declination) {
+  const [lat, dec] = [23.7 * DEG, declination * DEG];
+  return (Math.acos((Math.sin(-0.833 * DEG) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec))) / DEG) * 8;
+}
+async function showSolar(date, term, jump) {
+  solarDate = date;
+  const when = date || new Date();
+  const longitude = term === undefined ? sunLongitude(when) : term * 15;
+  const now = term ?? termOf(when);
+  const declination = Math.asin(Math.sin(TILT * DEG) * Math.sin(longitude * DEG)) / DEG;
+  const minutes = Math.round(daylight(declination));
+  const trend = { 0: "晝夜大約等長", 6: "北半球白天最長", 12: "晝夜大約等長", 18: "北半球白天最短" }[term] || (longitude > 270 || longitude < 90 ? "北半球白天漸長" : "北半球白天漸短");
+  const facing = Math.abs(declination) < 0.1 ? "赤道" : `${declination > 0 ? "北" : "南"}緯 ${Math.abs(declination).toFixed(1)} 度`;
+  $("solarTitle").textContent = `${date ? "" : "今天 · "}${TERMS[now]}`;
+  $("solarText").textContent = `${when.getFullYear()}年${when.getMonth() + 1}月${when.getDate()}日，太陽直射${facing}，${trend}。台灣白天約 ${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分。`;
+  try {
+    orbit ??= createOrbit($("solarStage"), (i) => showSolar(nextTerm(i), i));
+    const view = await orbit;
+    view.show(longitude, now, jump || matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (error) {
+    console.error(error);
+    orbit = null;
+    $("solarStage").replaceChildren(el("p", { className: "empty", textContent: "3D 圖載入失敗，請檢查網路後再試一次。" }));
+  }
+}
+function stepTerm(by) {
+  const from = solarDate || new Date();
+  // 差不到一小時就當成正好在節氣上
+  const at = sunLongitude(from) / 15;
+  const exact = Math.abs(at - Math.round(at)) < 0.003;
+  const i = by > 0 ? (exact ? Math.round(at) + 1 : Math.ceil(at)) : exact ? Math.round(at) - 1 : Math.floor(at);
+  const term = ((i % 24) + 24) % 24;
+  showSolar(termTime(term, +from + by * 8 * DAY), term);
+}
+$("openSolar").onclick = () => {
+  $("solarDialog").showModal();
+  showSolar(null, undefined, true);
+};
+$("solarPrev").onclick = () => stepTerm(-1);
+$("solarNext").onclick = () => stepTerm(1);
+$("solarToday").onclick = () => showSolar(null);
+
 $("openMood").onclick = () => $("moodDialog").showModal();
 
 /* ---------- 月曆 ---------- */
@@ -579,6 +626,7 @@ function renderVolume() {
   audio.muted = state.muted || (ringing && !silentRing); // 鬧鐘響時電台先靜音，響完接著播
   $("volume").value = state.volume;
   $("volume").style.setProperty("--v", `${state.volume}%`);
+  $("volKnob").style.setProperty("--v", `${state.volume}%`);
   $("volText").textContent = `${state.volume}%`;
   $("mute").setAttribute("aria-pressed", state.muted);
 }
@@ -588,9 +636,32 @@ function setVolume(value) {
   save();
   renderVolume();
 }
-$("volume").oninput = (e) => setVolume(Number(e.target.value));
-$("volDown").onclick = () => setVolume(state.volume - 5);
-$("volUp").onclick = () => setVolume(state.volume + 5);
+// 調整時圓點變成手指，停手後變回圓點；按著不放就一直是手指
+let knobTimer = 0;
+let knobHeld = false;
+function touchKnob() {
+  $("volKnob").classList.add("adjusting");
+  clearTimeout(knobTimer);
+  if (!knobHeld) knobTimer = setTimeout(() => $("volKnob").classList.remove("adjusting"), 900);
+}
+$("volume").onpointerdown = () => {
+  knobHeld = true;
+  touchKnob();
+};
+for (const type of ["pointerup", "pointercancel"]) {
+  addEventListener(type, () => {
+    if (!knobHeld) return;
+    knobHeld = false;
+    touchKnob();
+  });
+}
+function adjustVolume(value) {
+  setVolume(value);
+  touchKnob();
+}
+$("volume").oninput = (e) => adjustVolume(Number(e.target.value));
+$("volDown").onclick = () => adjustVolume(state.volume - 5);
+$("volUp").onclick = () => adjustVolume(state.volume + 5);
 $("mute").onclick = () => {
   state.muted = !state.muted;
   save();
@@ -1553,6 +1624,7 @@ const TIMER_MAX = 24 * 3600000;
 // [名稱, 毫秒, 鐘面上塗滿的比例]
 const TIMER_STEPS = [
   ["1 秒", 1000, 0],
+  ["30 秒", 30000, 0.5],
   ["1 分", 60000, 1 / 60],
   ["5 分", 300000, 5 / 60],
   ["10 分", 600000, 10 / 60],

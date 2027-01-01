@@ -224,6 +224,11 @@ svg { fill: currentColor; display: block; }
 .lunar { position: absolute; left: calc(524 * var(--u)); right: 0; top: calc(10 * var(--u)); text-align: center; font-weight: 700; white-space: nowrap; }
 .lunar small { font-size: calc(27 * var(--u)); }
 .lunar-day { font-size: calc(56 * var(--u)); font-weight: 900; line-height: 1.1; color: var(--red); }
+#openSolar { display: block; width: 100%; border-radius: calc(8 * var(--u)); font-weight: inherit; }
+#openSolar:hover { background: var(--hover); }
+.lunar-month { display: block; }
+.lunar-row { display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--u)); }
+.lunar-term { padding: calc(2 * var(--u)) calc(8 * var(--u)); border: max(1px, calc(1.5 * var(--u))) solid currentColor; border-radius: calc(7 * var(--u)); font-size: calc(27 * var(--u)); }
 .ampm { font-size: calc(24 * var(--u)); }
 .mood-row { display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--u)); }
 .mood { width: calc(84 * var(--u)); height: calc(84 * var(--u)); border-radius: calc(14 * var(--u)); color: var(--accent); }
@@ -316,6 +321,19 @@ svg { fill: currentColor; display: block; }
 #mute { left: calc(706 * var(--u)); width: calc(70 * var(--u)); border-radius: calc(6 * var(--u)); }
 #mute[aria-pressed="true"] { background: var(--red); color: var(--radio); }
 #volume { --v: 50%; left: calc(168 * var(--u)); width: calc(386 * var(--u)); margin: 0; background: none; appearance: none; cursor: pointer; }
+.knob { left: calc(168 * var(--u)); width: calc(386 * var(--u)); pointer-events: none; }
+.knob span { position: absolute; left: var(--v); top: 50%; }
+.knob i, .knob svg { position: absolute; transition: opacity .15s, scale .15s; }
+.knob i { width: calc(28 * var(--u)); height: calc(28 * var(--u)); margin: calc(-14 * var(--u)); border: calc(3 * var(--u)) solid var(--bg); border-radius: 50%; background: var(--accent); }
+/* 食指尖在圖的 (10.5, 3)，對準音量條末端 */
+.knob svg { width: calc(50 * var(--u)); height: calc(50 * var(--u)); margin: calc(-9 * var(--u)) 0 0 calc(-22 * var(--u)); fill: var(--bg); stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-origin: 44% 12%; opacity: 0; scale: .5; }
+.knob .ticks { opacity: 0; }
+.knob.adjusting i { opacity: 0; scale: .5; }
+.knob.adjusting svg { opacity: 1; scale: 1; animation: tap .5s ease-in-out infinite alternate; }
+.knob.adjusting .ticks { animation: blink .5s ease-in-out infinite alternate; }
+@keyframes tap { from { transform: translateY(8%) rotate(-7deg); } to { transform: none; } }
+@keyframes blink { 50% { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .knob.adjusting svg, .knob.adjusting .ticks { animation: none; } }
 #volume::-webkit-slider-runnable-track {
   height: calc(15 * var(--u));
   border: max(1px, calc(1.5 * var(--u))) solid var(--accent);
@@ -337,7 +355,11 @@ svg { fill: currentColor; display: block; }
 .day + .day { border-left: max(1px, calc(1.5 * var(--u))) solid var(--wx-line); }
 .day:first-child { background: var(--wx-today); }
 .day p { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--u)); height: calc(40 * var(--u)); white-space: nowrap; }
-.day svg { width: calc(40 * var(--u)); height: calc(40 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.day svg { width: calc(60 * var(--u)); height: calc(60 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* 動畫圖示那一行高一點，日期和溫度兩行讓出高度 */
+.day p:first-child { height: calc(34 * var(--u)); }
+.day p:nth-child(2) { height: calc(54 * var(--u)); }
+.day .temp { height: calc(36 * var(--u)); }
 /* 天氣圖示動畫；數字是 24×24 圖示座標裡的距離 */
 .day .rays { transform-origin: 12px 12px; animation: shine 2.4s ease-in-out infinite; }
 @keyframes shine { 50% { opacity: .25; transform: rotate(22.5deg) scale(.86); } }
@@ -414,9 +436,11 @@ svg { fill: currentColor; display: block; }
   #volume::-webkit-slider-runnable-track { height: calc(15 * var(--u) + 0.014 * var(--x)); }
   .weather-head { height: calc(56 * var(--u) + 0.025 * var(--x)); }
   .forecast { height: calc(125 * var(--u) + 0.11 * var(--x)); margin-top: calc(5 * var(--u) + 0.01 * var(--x)); }
-  .day p { height: calc(40 * var(--u) + 0.03 * var(--x)); font-size: calc(28 * var(--u) + 0.003 * var(--x)); }
+  .day p:first-child { height: calc(34 * var(--u) + 0.025 * var(--x)); }
+  .day p:nth-child(2) { height: calc(54 * var(--u) + 0.05 * var(--x)); }
+  .day .temp { height: calc(36 * var(--u) + 0.025 * var(--x)); }
   .day .temp { font-size: calc(35 * var(--u) + 0.002 * var(--x)); }
-  .day svg { width: calc(40 * var(--u) + 0.014 * var(--x)); height: calc(40 * var(--u) + 0.014 * var(--x)); }
+  .day svg { width: calc(60 * var(--u) + 0.014 * var(--x)); height: calc(60 * var(--u) + 0.014 * var(--x)); }
   .bars i { height: calc(var(--h) * (var(--u) + .0007 * var(--x))); }
 }
 
@@ -486,7 +510,7 @@ dialog input, dialog select {
 .check input { width: 24px; min-height: 24px; flex: none; accent-color: var(--accent); }
 #alarmVolume { padding: 0; border: 0; accent-color: var(--accent); }
 #timerLeft { padding: 4px 0 14px; text-align: center; font-size: clamp(56px, 17vw, 110px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
-.timer-add { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.timer-add { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .timer-add button { display: grid; justify-items: center; gap: 4px; padding: 12px 2px; border: 2px solid var(--accent); border-radius: 12px; font-weight: 700; white-space: nowrap; }
 .timer-add button:hover { background: var(--hover); }
 .timer-add svg { width: 52px; height: 52px; }
@@ -531,6 +555,17 @@ dialog input, dialog select {
 .map { position: relative; height: min(720px, calc(100dvh - 180px)); overflow: hidden; }
 .small-map { height: min(400px, 46dvh); margin-bottom: 12px; }
 .globe { height: min(440px, 52dvh); margin-top: 12px; }
+/* 節氣圖：--sun 也是直射光線的顏色 */
+#solarDialog { width: min(900px, calc(100vw - 24px)); }
+#solarStage { --space: #fff; --sun: #f09a00; --orbit: #999; --coast: #fff; --axis: #111; --latitude: #ffd873; --sea: #9a9a9a; --here: #e0301e; --name: #555; --strong: #111; height: min(480px, 100dvh - 370px); min-height: 300px; margin-top: 12px; background: var(--space); }
+[data-theme="scifi"] #solarStage { --space: #050818; --sun: #ffb02e; --orbit: #2b6f9a; --coast: #9ff3ff; --axis: #22e6ff; --latitude: #ffd873; --sea: #1d5fa8; --here: #ff5cc8; --name: #a9c4dc; --strong: #fff; }
+[data-theme="night"] #solarStage { --space: #000; --sun: #8a6a3c; --orbit: #3a342b; --coast: #5c5346; --axis: #6e6558; --latitude: #7a6440; --sea: #2c2822; --here: #96584a; --name: #6e6558; --strong: #82786a; }
+#solarStage :is(button, .tag) { padding: 1px 3px; background: none; color: var(--name); font-size: 14px; font-weight: 400; text-shadow: none; }
+#solarStage button { line-height: 1.1; text-align: center; }
+#solarStage small { display: block; font-size: 12px; font-weight: 400; }
+#solarStage .tag { position: absolute; left: 0; top: 0; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+#solarStage :is(.season, .hit) { color: var(--strong); font-weight: 700; }
+#solarStage button.on { z-index: 1; border-radius: 4px; background: var(--strong); color: var(--space); font-weight: 700; }
 #stationGlobe { height: min(680px, 100dvh - 340px, 92vw); }
 .map-zoom { position: absolute; right: 0; bottom: 0; display: grid; gap: 6px; }
 .map-zoom button { width: 44px; height: 44px; border: 1.5px solid var(--accent); border-radius: 7px; background: var(--bg); font-size: 22px; }
@@ -635,6 +670,13 @@ summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
   .moods button { padding: 6px 0; font-size: 14px; }
   .moods button > span { width: 58px; height: 58px; }
   .timer-add { grid-template-columns: repeat(3, 1fr); }
+  #solarStage { height: max(430px, 100dvh - 350px); }
+  #solarStage small { font-size: 10px; }
+  #solarText { font-size: 16px; }
+  #solarStage :is(button, .tag) { padding: 1px; font-size: 12px; }
+  #solarDialog .note { font-size: 14px; }
+  #solarDialog .dlg-foot { gap: 6px; }
+  #solarDialog .dlg-foot .box { padding: 6px 9px; font-size: 16px; }
   .group-cards { grid-template-columns: 1fr 1fr; }
   .group-card { min-height: 104px; padding: 10px; font-size: 20px; }
   .map-labels button { padding: 1px 2px; font-size: 12px; }
