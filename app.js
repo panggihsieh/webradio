@@ -755,7 +755,7 @@ function setVolume(value) {
   save();
   renderVolume();
 }
-// 調整時圓點變成手指，停手後變回圓點；按著不放就一直是手指
+// 調整時圓點左上方出現手指，停手後消失；按著不放就一直顯示
 let knobTimer = 0;
 let knobHeld = false;
 function touchKnob() {

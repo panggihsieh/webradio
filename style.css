@@ -351,10 +351,9 @@ svg { fill: currentColor; display: block; }
 .knob span { position: absolute; left: var(--v); top: 50%; }
 .knob i, .knob svg { position: absolute; transition: opacity .15s, scale .15s; }
 .knob i { width: calc(28 * var(--u)); height: calc(28 * var(--u)); margin: calc(-14 * var(--u)); border: calc(3 * var(--u)) solid var(--bg); border-radius: 50%; background: var(--accent); }
-/* 食指尖在圖的 (10.5, 3)，對準音量條末端 */
-.knob svg { width: calc(50 * var(--u)); height: calc(50 * var(--u)); margin: calc(-9 * var(--u)) 0 0 calc(-22 * var(--u)); fill: var(--bg); stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-origin: 44% 12%; opacity: 0; scale: .5; }
+/* 食指尖在圖的 (10.5, 3)。手從左上方指向圓點，滑鼠游標在右下方，兩個才不會疊在一起 */
+.knob svg { width: calc(50 * var(--u)); height: calc(50 * var(--u)); margin: calc(-22 * var(--u)) 0 0 calc(-32 * var(--u)); rotate: 150deg; fill: var(--bg); stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-origin: 44% 12%; opacity: 0; scale: .5; }
 .knob .ticks { opacity: 0; }
-.knob.adjusting i { opacity: 0; scale: .5; }
 .knob.adjusting svg { opacity: 1; scale: 1; animation: tap .5s ease-in-out infinite alternate; }
 .knob.adjusting .ticks { animation: blink .5s ease-in-out infinite alternate; }
 @keyframes tap { from { transform: translateY(8%) rotate(-7deg); } to { transform: none; } }
