@@ -99,23 +99,22 @@ async function checkHls(url) {
   throw new Error("播放清單層數太多");
 }
 
-// 依標籤和名稱分類：符合的標籤最多的那一類，名稱符合加兩分；同分時取排在前面的
+// 不收印度音樂和電子舞曲，這兩類回傳 null。依標籤和名稱分類：符合的標籤最多的那一類，名稱符合加兩分；同分時取排在前面的
 const GROUPS = [
   ["古典音樂", /classical|classic fm|choral|opera|symphon|orchestra/i],
   ["New Age", /new ?age|meditation|healing|\bspa\b|\brelax|\bsleep/i],
   ["爵士與輕鬆", /jazz|chill|lounge|ambient|easy listening|smooth/i],
   ["流行熱門", /\bpop\b|поп|\bhits?\b|hitradio|top 40|charts|adult contemporary|\brnb\b|hip hop/i],
   ["搖滾與懷舊", /rock|metal|oldies|nostalg|blues|\b(19)?[6-9]0s/i],
-  ["電子舞曲", /dance|electronic|house|trance|techno|\bedm\b|disco|\bclub\b|\bdnb\b|downtempo/i],
+  [null, /dance|electronic|house|trance|techno|\bedm\b|disco|\bclub\b|\bdnb\b|downtempo/i],
   ["新聞與交通", /news|новости|新闻|新聞|information|\binfo\b|\btalk\b|sport|world service/i],
 ];
 function groupOf(s) {
   const tags = (s.tags || "").split(",").filter(Boolean);
-  if (/bollywood|hindi|tamil/i.test(`${s.tags} ${s.name}`)) return "印度音樂";
+  if (s.countrycode === "IN" || /bollywood|hindi|tamil/i.test(`${s.tags} ${s.name}`)) return null;
   const scores = GROUPS.map(([group, words]) => [group, tags.filter((tag) => words.test(tag)).length + (words.test(s.name) ? 2 : 0)]);
   const [group, score] = scores.reduce((best, next) => (next[1] > best[1] ? next : best));
-  if (score) return group;
-  return s.countrycode === "IN" ? "印度音樂" : "世界綜合";
+  return score ? group : "世界綜合";
 }
 
 const isPlaylist = (url) => /\.(pls|m3u|asx|xspf)($|\?)/i.test(url);
@@ -123,11 +122,12 @@ function candidate(s) {
   // 優先用原始網址：解析後的網址有時帶會過期的代碼
   const url = [s.url, s.url_resolved].find((u) => u?.startsWith("https://") && !isPlaylist(u));
   const name = s.name.replace(/\s+/g, " ").trim();
-  if (!url || !name || !/^(MP3|AAC\+?)$/.test(s.codec)) return null;
+  const group = groupOf(s);
+  if (!url || !name || !group || !/^(MP3|AAC\+?)$/.test(s.codec)) return null;
   const hls = Boolean(s.hls) || /\.m3u8($|\?)/i.test(url);
   const code = s.countrycode?.toUpperCase();
   const known = /^[A-Z]{2}$/.test(code);
-  return { name: name.slice(0, 48), group: groupOf(s), area: known ? country.of(code) : "國際", ...(known && { cc: code }), url, ...(hls && { hls }) };
+  return { name: name.slice(0, 48), group, area: known ? country.of(code) : "國際", ...(known && { cc: code }), url, ...(hls && { hls }) };
 }
 
 const seen = new Set();

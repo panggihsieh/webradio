@@ -1,6 +1,7 @@
 /* 黑白（預設） */
 :root {
   --mark: #9c9c9c; /* 地圖上的村里範圍 */
+  --event: #ebebeb; /* 月曆上有行程的日子 */
   --ocean: #c6c6c6; /* 地球儀 */
   --land: #ffffff;
   --bg: #ffffff;
@@ -36,6 +37,7 @@
 /* 科幻霓虹 */
 :root[data-theme="scifi"] {
   --mark: #ffb02e; /* 地圖上的村里範圍 */
+  --event: rgb(120 190 255 / .2); /* 月曆上有行程的日子 */
   --ocean: #12408f;
   --land: #2aa77c;
   --bg: #0b1026;
@@ -96,6 +98,7 @@
 /* 夜間：全黑底、低亮度，暗處不顯眼 */
 :root[data-theme="night"] {
   --mark: #5c4c30; /* 地圖上的村里範圍 */
+  --event: #1c1915; /* 月曆上有行程的日子 */
   --ocean: #10161c;
   --land: #3b3429;
   --bg: #000000;
@@ -272,6 +275,7 @@ svg { fill: currentColor; display: block; }
 .days button.disc, .days button.disc:hover { background: var(--red); color: var(--cal); }
 .sun { color: var(--red); }
 .sat { color: var(--green); }
+.days .has:not(.disc, :hover) { background: var(--event); }
 .days .has::after { content: ""; position: absolute; left: 50%; bottom: calc(1 * var(--u)); width: calc(20 * var(--u)); height: calc(3 * var(--u)); margin-left: calc(-10 * var(--u)); background: currentColor; }
 .days .disc.has::after { bottom: calc(7 * var(--u)); }
 
@@ -356,7 +360,11 @@ svg { fill: currentColor; display: block; }
 #volume::-moz-range-progress { height: calc(15 * var(--u)); background: var(--accent); }
 #volume::-moz-range-thumb { width: calc(4 * var(--u)); height: calc(15 * var(--u)); border: 0; border-radius: 0; background: var(--accent); }
 
-#openCaptions { flex: none; height: calc(40 * var(--u)); padding: 0 calc(10 * var(--u)); border: max(1px, calc(1.5 * var(--u))) solid var(--accent); border-radius: calc(7 * var(--u)); color: var(--accent); font-size: calc(22 * var(--u)); }
+#openCaptions { position: relative; flex: none; display: grid; place-items: center; width: calc(54 * var(--u)); height: calc(44 * var(--u)); border-radius: calc(7 * var(--u)); color: var(--accent); }
+#openCaptions svg { width: calc(40 * var(--u)); height: calc(40 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#openCaptions::after { content: ""; position: absolute; inset: -8px -10px -8px 0; } /* 手機上比較好點 */
+.has-song #openCaptions { height: calc(38 * var(--u)); }
+.has-song #openCaptions svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
 #openCaptions[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 
 /* 字幕：打開時蓋在天氣上面 */

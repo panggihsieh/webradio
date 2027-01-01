@@ -314,7 +314,7 @@ let timer = 0;
 
 // 古典電台另外標出類型，例如「歌劇 · 法國」
 const placeOf = (s) => (s.kind ? `${s.kind} · ${s.area}` : s.area);
-const OLD_GROUPS = { "世界熱門 50": "世界綜合", 全球古典: "古典音樂" }; // 舊版存下來的分類名稱
+const OLD_GROUPS = { "世界熱門 50": "世界綜合", 全球古典: "古典音樂", 印度音樂: "世界綜合", 電子舞曲: "世界綜合" }; // 舊版存下來的分類名稱
 let top50 = { updated: "", stations: [] }; // 每天由 GitHub Actions 更新
 const customStations = () => state.custom.map((s) => ({ ...s, group: "我的電台", area: "自行新增", custom: true }));
 // 所有不重複的電台；收藏或正在聽的電台就算掉出熱門名單也保留
@@ -835,12 +835,16 @@ $("stationDialog").addEventListener("close", () => {
 const listens = (s) => state.plays[s.url] || 0;
 // 加星的排最前面，其餘依自己的收聽次數；沒聽過的熱門電台維持點播數排序
 const byHabit = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]) || listens(b) - listens(a));
+// 分類字卡固定照這個順序；每一類裡面才依收藏和收聽次數排
+const GROUP_ORDER = ["我的電台", "兒童", "古典音樂", "新聞與交通", "New Age", "台灣音樂與綜合", "流行熱門", "世界綜合", "爵士與輕鬆", "樂器獨奏", "搖滾與懷舊"];
 function stationGroups() {
   const groups = {};
   const mine = byHabit(allStations().filter((s) => state.stars[s.url] || listens(s)));
   if (mine.length) groups[MINE_GROUP] = mine;
-  for (const s of byHabit(allStations())) (groups[s.group] ??= []).push(s);
-  return groups;
+  const sorted = {};
+  for (const s of byHabit(allStations())) (sorted[s.group] ??= []).push(s);
+  for (const group of GROUP_ORDER) if (sorted[group]) groups[group] = sorted[group];
+  return { ...groups, ...sorted };
 }
 function toggleStar(s) {
   if (state.stars[s.url]) delete state.stars[s.url];
