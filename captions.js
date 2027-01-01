@@ -18,17 +18,6 @@ const CAPTION_MODEL =
   /iPhone|iPad|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
     ? { name: "small", cache: "captions-model-small-2023-02-16", size: "約 60 MB" }
     : { name: "large", cache: "captions-model-2023-02-20", size: "約 200 MB" };
-// 模型只懂中文和英文；Newstalk 不開放網頁讀取聲音
-const CAPTION_SKIP = ["NHK World Radio Japan", "franceinfo", "rbb24 Inforadio", "Newstalk"];
-// 字幕只給新聞和說話為主的電台；其他分類裡以談話或說故事為主的列在這裡
-const CAPTION_TALK = ["Fun Radio For Kids 睡前故事（童話）", "蛤蜊講故事（童話）", "飛碟電台"];
-const ENGLISH_LANDS = ["GB", "US", "AU", "NZ", "IE", "CA"];
-function canCaption(s) {
-  if (CAPTION_TALK.includes(s.name)) return true;
-  if (s.group !== "新聞與交通") return false;
-  return STATIONS.some((mine) => mine.url === s.url) ? !CAPTION_SKIP.includes(s.name) : ENGLISH_LANDS.includes(s.cc);
-}
-
 function captionNote(text, action) {
   $("captionNote").textContent = text;
   $("captionNote").hidden = !text;

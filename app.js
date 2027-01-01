@@ -273,61 +273,32 @@ const loadScript = (src) =>
     const script = el("script", { src: src + APP_VERSION, async: false, onload: resolve, onerror: () => reject(new Error(src)) });
     document.head.append(script);
   });
-// 3D 地圖、地球儀和節氣圖共用的程式
-let mapCode = null;
-function needMapCode() {
-  mapCode ??= Promise.all([loadScript("data/map.js"), loadScript("map.js")]).catch((error) => {
-    mapCode = null; // 下次再試
+// 同一個檔案只載入一次；失敗了下次再試
+const needed = {};
+const need = (src) =>
+  (needed[src] ??= loadScript(src).catch((error) => {
+    delete needed[src];
     throw error;
-  });
-  return mapCode;
+  }));
+const needAll = (files) => Promise.all(files.map(need));
+const needMapCode = () => needAll(["data/map.js", "map.js"]); // 3D 地圖、地球儀和節氣圖共用
+// 點了才載入視窗的程式；滑鼠移過去或手指碰到時就先開始下載，點下去幾乎不用等
+function openWith(id, files, open) {
+  const get = () => needAll(files);
+  $(id).addEventListener("pointerenter", () => get().catch(() => {}), { once: true });
+  $(id).onclick = async () => {
+    try {
+      await get();
+    } catch {
+      return alert("載入失敗，請檢查網路後再試一次。");
+    }
+    if (!document.querySelector("dialog[open]")) open(); // 等待時連點也只開一次
+  };
 }
-
-/* ---------- 二十四節氣：點農曆才載入 3D 太陽與地球 ---------- */
-let orbit = null;
-let solarDate = null; // 正在看的時刻；null 表示今天
-// 台灣（北緯 23.7 度）的白天長度，單位是分鐘
-function daylight(declination) {
-  const [lat, dec] = [23.7 * DEG, declination * DEG];
-  return (Math.acos((Math.sin(-0.833 * DEG) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec))) / DEG) * 8;
-}
-async function showSolar(date, term, jump) {
-  solarDate = date;
-  const when = date || new Date();
-  const longitude = term === undefined ? sunLongitude(when) : term * 15;
-  const now = term ?? termOf(when);
-  const declination = Math.asin(Math.sin(TILT * DEG) * Math.sin(longitude * DEG)) / DEG;
-  const minutes = Math.round(daylight(declination));
-  const trend = { 0: "晝夜大約等長", 6: "北半球白天最長", 12: "晝夜大約等長", 18: "北半球白天最短" }[term] || (longitude > 270 || longitude < 90 ? "北半球白天漸長" : "北半球白天漸短");
-  const facing = Math.abs(declination) < 0.1 ? "赤道" : `${declination > 0 ? "北" : "南"}緯 ${Math.abs(declination).toFixed(1)} 度`;
-  $("solarTitle").textContent = `${date ? "" : "今天 · "}${TERMS[now]}`;
-  $("solarText").textContent = `${when.getFullYear()}年${when.getMonth() + 1}月${when.getDate()}日，太陽直射${facing}，${trend}。台灣白天約 ${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分。`;
-  try {
-    orbit ??= needMapCode().then(() => createOrbit($("solarStage"), (i) => showSolar(nextTerm(i), i)));
-    const view = await orbit;
-    view.show(longitude, now, Boolean(date), jump || matchMedia("(prefers-reduced-motion: reduce)").matches);
-  } catch (error) {
-    console.error(error);
-    orbit = null;
-    $("solarStage").replaceChildren(el("p", { className: "empty", textContent: "3D 圖載入失敗，請檢查網路後再試一次。" }));
-  }
-}
-function stepTerm(by) {
-  const from = solarDate || new Date();
-  // 差不到一小時就當成正好在節氣上
-  const at = sunLongitude(from) / 15;
-  const exact = Math.abs(at - Math.round(at)) < 0.003;
-  const i = by > 0 ? (exact ? Math.round(at) + 1 : Math.ceil(at)) : exact ? Math.round(at) - 1 : Math.floor(at);
-  const term = ((i % 24) + 24) % 24;
-  showSolar(termTime(term, +from + by * 8 * DAY), term);
-}
-$("openSolar").onclick = () => {
-  $("solarDialog").showModal();
-  showSolar(null, undefined, true);
-};
-$("solarPrev").onclick = () => stepTerm(-1);
-$("solarNext").onclick = () => stepTerm(1);
-$("solarToday").onclick = () => showSolar(null);
+const PLACE_FILES = ["data/countries.js", "place.js"];
+openWith("openSolar", ["orbit.js"], () => openSolar());
+openWith("openStations", [...PLACE_FILES, "picker.js"], () => openPicker());
+openWith("openMap", ["places.js"], () => openPlaces());
 
 $("openMood").onclick = () => $("moodDialog").showModal();
 
@@ -404,7 +375,18 @@ let sleepDone = false; // 是定時到了才停的
 // 古典電台另外標出類型，例如「歌劇 · 法國」
 const placeOf = (s) => (s.kind ? `${s.kind} · ${s.area}` : s.area);
 const OLD_GROUPS = { "世界熱門 50": "世界綜合", 全球古典: "古典音樂", 印度音樂: "世界綜合", 電子舞曲: "世界綜合" }; // 舊版存下來的分類名稱
-let top50 = { updated: "", stations: [] }; // 每天由 GitHub Actions 更新
+let top50 = { updated: "", stations: [] }; // 每天由 GitHub Actions 更新，打開選台或換台時才載入
+let top50Loading = null;
+// 名單抓不到時，其他分類照常使用
+const needTop50 = () =>
+  (top50Loading ??= fetch("data/top50.json", { cache: "no-cache" })
+    .then((response) => (response.ok ? response.json() : Promise.reject()))
+    .then((list) => {
+      top50 = list;
+    })
+    .catch(() => {
+      top50Loading = null;
+    }));
 const customStations = () => state.custom.map((s) => ({ ...s, group: "我的電台", area: "自行新增", custom: true }));
 // 所有不重複的電台；收藏或正在聽的電台就算掉出熱門名單也保留
 function allStations() {
@@ -421,6 +403,17 @@ function selectStation(url) {
   state.station = url;
   state.current = stationData(currentStation());
   save();
+}
+
+// 模型只懂中文和英文；Newstalk 不開放網頁讀取聲音
+const CAPTION_SKIP = ["NHK World Radio Japan", "franceinfo", "rbb24 Inforadio", "Newstalk"];
+// 字幕只給新聞和說話為主的電台；其他分類裡以談話或說故事為主的列在這裡
+const CAPTION_TALK = ["Fun Radio For Kids 睡前故事（童話）", "蛤蜊講故事（童話）", "飛碟電台"];
+const ENGLISH_LANDS = ["GB", "US", "AU", "NZ", "IE", "CA"];
+function canCaption(s) {
+  if (CAPTION_TALK.includes(s.name)) return true;
+  if (s.group !== "新聞與交通") return false;
+  return STATIONS.some((mine) => mine.url === s.url) ? !CAPTION_SKIP.includes(s.name) : ENGLISH_LANDS.includes(s.cc);
 }
 
 function renderRadio() {
@@ -443,13 +436,14 @@ function renderRadio() {
     navigator.mediaSession.playbackState = active ? "playing" : "paused";
   }
   if (typeof captions !== "undefined") syncCaptions();
+  else if (canCaption(s)) need("captions.js").catch(() => {}); // 有字幕的電台才載入，載入後會自己更新按鈕
 }
 function setStatus(next) {
   status = next;
   renderRadio();
   renderSleep();
   if (jogging) levelBeat();
-  closePlaceSoon();
+  window.closePlaceSoon?.(); // place.js 載入後才有
 }
 
 /* 正在播放的曲名：電台要有提供、而且允許網頁讀取才拿得到，拿不到就不顯示 */
@@ -698,6 +692,7 @@ function start(url) {
   connect();
 }
 function step(offset) {
+  needTop50();
   const list = allStations();
   const at = list.findIndex((s) => s.url === currentStation().url);
   const next = list[(at + offset + list.length) % list.length];
@@ -804,315 +799,24 @@ $("bars").append(
   }),
 );
 
-/* ---------- 選台 ---------- */
+/* ---------- 收藏和播放 ---------- */
 
 const STAR_PATH = '<path d="M12 3.200l2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 17l-5.400 2.900 1.100-6.100L3.200 9.600l6.100-.8z"';
 const starIcon = (starred) => svg(starred ? `${STAR_PATH}/>` : stroke(`${STAR_PATH}/>`));
-const MINE_GROUP = "常用"; // 按過星號的電台
-const GLOBE_GROUP = "地球儀選台";
-const GLOBE_ICON = stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.800 6 3.800 9s-.8 6-3.800 9c-3-3-3.800-6-3.800-9S9 6 12 3z"/>');
-// 內建電台的國家：地區開頭不是外國名稱的都是台灣電台
-const AREA_CODES = { 英國: "GB", 德國: "DE", 瑞士: "CH", 法國: "FR", 荷蘭: "NL", 日本: "JP", 美國: "US" };
-const countryOf = (s) => {
-  if (s.cc || s.area === "國際" || s.group === "我的電台") return s.cc;
-  return Object.entries(AREA_CODES).find(([name]) => s.area.startsWith(name))?.[1] || "TW";
-};
-const countryName = new Intl.DisplayNames(["zh-Hant-TW"], { type: "region" });
-let globe = null;
-let globeCountry = "";
-function stationCountries() {
-  const counts = {};
-  for (const s of allStations()) {
-    const code = countryOf(s);
-    if (COUNTRY_AT[code]) counts[code] = (counts[code] || 0) + 1;
-  }
-  return Object.entries(counts)
-    .map(([code, count]) => ({ code, count, name: countryName.of(code), at: COUNTRY_AT[code] }))
-    .sort((a, b) => b.count - a.count);
-}
-function pickCountry(code) {
-  globeCountry = code;
-  globe?.select(code);
-  renderStations();
-}
-function renderCountries() {
-  $("countries").replaceChildren(
-    ...stationCountries().map((c) =>
-      el("button", { type: "button", className: "box", "aria-pressed": c.code === globeCountry, textContent: `${c.name} ${c.count}`, onclick: () => pickCountry(c.code) }),
-    ),
-  );
-}
-async function openGlobe() {
-  globeCountry = countryOf(currentStation()) || "TW";
-  showGroup(GLOBE_GROUP);
-  $("globe").hidden = false;
-  try {
-    await needMapCode();
-    globe ??= await createGlobe($("globe"), pickCountry);
-    globe.show(stationCountries());
-    globe.select(globeCountry);
-  } catch {
-    $("globe").hidden = true; // 不支援 3D 或離線時，用下方的國家按鈕選
-  }
-}
-// 點了電台：先跳出地球儀標出國家，同時開始連線；看完後地球儀慢慢縮小消失。
-// 全程約 12 秒：拉近 6.2（慢慢放大，讓學生看清楚位置）、停留 3.4、縮回整顆地球 1.4、視窗縮小 1（連線慢時會等到開始播放才倒數）
-const PLACE_TIME = 3400;
-const GROW_TIME = 1000;
-// 知道城市就拉近到城市；不知道的只標國家
-function stationSpot(s, code) {
-  const country = countryName.of(code);
-  if (COUNTY_SHAPES[s.city]) {
-    const points = COUNTY_SHAPES[s.city].map(([outer]) => outer).sort((a, b) => b.length - a.length)[0];
-    const range = (k) => [Math.min(...points.map((p) => p[k])), Math.max(...points.map((p) => p[k]))];
-    const [[west, east], [south, north]] = [range(0), range(1)];
-    return { name: s.city, at: [(south + north) / 2, (west + east) / 2], span: Math.max(1, (north - south) * 1.7), detailed: true, county: s.city };
-  }
-  if (code === "TW") return { name: country, at: [23.7, 120.95], span: 5, detailed: true };
-  if (CITY_AT[s.city]) return { name: s.city === country ? country : `${country} ${s.city}`, at: CITY_AT[s.city], span: 5, detailed: true };
-  const [lat, lon, span] = COUNTRY_AT[code];
-  return { name: country, at: [lat, lon], span, detailed: false };
-}
-const FLY_TIME = 6200;
-const BACK_TIME = 1400;
-let placeView = null;
-let placeGlobe = null;
-let placeReady = false;
-let placeTimer = 0;
-let placeRequest = 0;
-// 慢慢放大或縮小；回傳動畫要花的時間
-function scalePlace(growing) {
-  const dialog = $("stationDialog");
-  for (const animation of dialog.getAnimations()) animation.cancel();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return 0;
-  const frames = [{ transform: "scale(.05)", opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }];
-  dialog.animate(frames, { duration: GROW_TIME, easing: "ease-in-out", direction: growing ? "normal" : "reverse", fill: "forwards" });
-  return GROW_TIME;
-}
-// 開始倒數後就一定會關，中途緩衝或斷線也不取消，才不會留下縮小的視窗擋住畫面
-function closePlaceSoon() {
-  if (placeTimer || !placeReady || status !== "playing") return;
-  const shrink = () => {
-    placeTimer = setTimeout(() => $("stationDialog").close(), scalePlace(false));
-  };
-  placeTimer = setTimeout(() => {
-    if (!placeView || matchMedia("(prefers-reduced-motion: reduce)").matches) return shrink();
-    placeView.flyBack(BACK_TIME); // 先縮回整顆地球，視窗再縮小消失
-    placeTimer = setTimeout(shrink, BACK_TIME);
-  }, PLACE_TIME);
-}
-function playWithPlace(s) {
-  $("stationsDialog").close();
-  const code = countryOf(s);
-  if (COUNTRY_AT[code]) showStationPlace(s, code);
-  else $("stationDialog").close(); // 自己加的電台不知道在哪一國
-  start(s.url);
-}
-async function showStationPlace(s, code) {
-  clearTimeout(placeTimer);
-  placeTimer = 0;
-  placeReady = false;
-  $("stationPlace").textContent = s.name;
-  $("stationGlobe").hidden = false;
-  const opened = $("stationDialog").open;
-  if (!opened) $("stationDialog").showModal();
-  const grown = new Promise((resolve) => setTimeout(resolve, scalePlace(true)));
-  if (opened) for (const animation of $("stationDialog").getAnimations()) animation.finish(); // 換台時已經是最大，不必重來
-  const request = ++placeRequest;
-  try {
-    placeGlobe ??= needMapCode().then(() => createGlobe($("stationGlobe"), () => {}, true));
-    const globe = await placeGlobe;
-    placeView = globe;
-    if (request !== placeRequest) return;
-    const spot = stationSpot(s, code);
-    if (!opened) globe.reset();
-    globe.show([{ code, name: spot.name, at: spot.at }]);
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // 分頁在背景時動畫會停住，所以另外設時間上限
-    await Promise.race([
-      globe.flyTo(code, spot.span, { ...spot, time: still ? 0 : FLY_TIME }),
-      new Promise((resolve) => setTimeout(resolve, FLY_TIME + 500)),
-    ]);
-  } catch {
-    placeGlobe = null;
-    $("stationGlobe").hidden = true;
-  }
-  if (!opened) await grown; // 放大並拉近之後才開始算停留時間
-  if (request !== placeRequest) return;
-  placeReady = true;
-  closePlaceSoon();
-}
-$("stationDialog").addEventListener("close", () => {
-  if ($("stationDialog").open) return; // 關掉後馬上又點了別台
-  clearTimeout(placeTimer);
-  placeTimer = 0;
-  placeReady = false;
-});
-const listens = (s) => state.plays[s.url] || 0;
-// 加星的排最前面，其餘依自己的收聽次數；沒聽過的熱門電台維持點播數排序
-const byHabit = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]) || listens(b) - listens(a));
-// 分類字卡固定照這個順序；每一類裡面才依收藏和收聽次數排
-const GROUP_ORDER = ["我的電台", "兒童", "古典音樂", "新聞與交通", "New Age", "台灣音樂與綜合", "流行熱門", "世界綜合", "爵士與輕鬆", "樂器獨奏", "搖滾與懷舊"];
-function stationGroups() {
-  const groups = { [MINE_GROUP]: byHabit(allStations().filter((s) => state.stars[s.url])) }; // 沒有收藏也要有這張字卡
-  const sorted = {};
-  for (const s of byHabit(allStations())) (sorted[s.group] ??= []).push(s);
-  for (const list of Object.values(sorted)) list.sort((a, b) => (a.first || 99) - (b.first || 99)); // first：固定排在那一類的第幾個
-  for (const group of GROUP_ORDER) if (sorted[group]) groups[group] = sorted[group];
-  return { ...groups, ...sorted };
-}
 function toggleStar(s) {
   if (state.stars[s.url]) delete state.stars[s.url];
   else state.stars[s.url] = stationData(s);
   save();
   renderRadio();
-  renderStations();
-  [...$("stationList").querySelectorAll(".star")].find((b) => b.dataset.url === s.url)?.focus();
 }
-
-// 第一層是分類的大字卡，點進去才是電台的小字卡；搜尋時直接列出所有符合的電台
-let openGroup = "";
-function groupCard(group, stations, current) {
-  const card = el(
-    "button",
-    { type: "button", className: "group-card", onclick: () => showGroup(group) },
-    group,
-    el("small", { textContent: `${stations.length} 台` }),
-  );
-  if (stations.some((s) => s.url === current)) card.setAttribute("aria-current", "true");
-  return card;
-}
-function stationCard(s, current) {
-  const pick = el(
-    "button",
-    {
-      type: "button",
-      className: "pick",
-      onclick: () => playWithPlace(s),
-    },
-    s.name,
-    el("small", { textContent: s.custom ? new URL(s.url).hostname : placeOf(s) }),
-  );
-  if (s.url === current) pick.setAttribute("aria-current", "true");
-  const starred = Boolean(state.stars[s.url]);
-  const star = el(
-    "button",
-    { type: "button", className: "star", "aria-pressed": starred, "aria-label": `收藏 ${s.name}`, onclick: () => toggleStar(s) },
-    starIcon(starred),
-  );
-  star.dataset.url = s.url;
-  const card = el("div", { className: "station-card" }, pick, star);
-  if (s.custom) {
-    card.append(el("button", { type: "button", className: "del", textContent: "刪除", "aria-label": `刪除 ${s.name}`, onclick: () => removeStation(s) }));
-  }
-  return card;
-}
-function renderStations() {
-  const query = $("stationSearch").value.trim().toLowerCase();
-  const current = currentStation().url;
-  const groups = stationGroups();
-  if (!groups[openGroup] && openGroup !== GLOBE_GROUP) openGroup = "";
-  const onGlobe = openGroup === GLOBE_GROUP && !query;
-  $("globeBox").hidden = !onGlobe;
-  if (onGlobe) renderCountries();
-  $("backToGroups").hidden = !openGroup || Boolean(query);
-  $("addStation").hidden = $("backup").hidden = Boolean(openGroup || query);
-  $("stationsTitle").textContent = query ? "搜尋結果" : openGroup || "選台";
-
-  if (!openGroup && !query) {
-    const { [MINE_GROUP]: starred, ...otherGroups } = groups;
-    const starredCard = groupCard(MINE_GROUP, starred, current);
-    starredCard.classList.add("wide");
-    starredCard.prepend(starIcon(true));
-    $("stationList").className = "group-cards";
-    $("stationList").replaceChildren(
-      starredCard,
-      el("button", { type: "button", className: "group-card wide", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
-      ...Object.entries(otherGroups).map(([group, list]) => groupCard(group, list, current)),
-      ...(top50.updated
-        ? [el("p", { className: "note", textContent: `各分類含世界熱門 50 台（Radio Browser 近一天點播數，${top50.updated} 更新並檢查過可播放）。` })]
-        : []),
-    );
-    return;
-  }
-  const found = query
-    ? byHabit(allStations()).filter((s) => `${s.name} ${s.group} ${placeOf(s)}`.toLowerCase().includes(query))
-    : onGlobe
-      ? byHabit(allStations().filter((s) => countryOf(s) === globeCountry))
-      : groups[openGroup];
-  $("stationList").className = "station-cards";
-  $("stationList").replaceChildren(
-    ...(found.length ? found.map((s) => stationCard(s, current)) : [el("p", { className: "empty", textContent: openGroup === MINE_GROUP && !query ? "還沒有常用電台。在任何電台旁邊按一下星號，就會出現在這裡。" : "找不到符合的電台。" })]),
-  );
-}
-function showGroup(group) {
-  openGroup = group;
-  renderStations();
-  $("stationsDialog").scrollTop = 0;
-  (group ? $("backToGroups") : $("stationList").firstChild).focus();
-}
-$("backToGroups").onclick = () => showGroup("");
-function removeStation(station) {
-  if (!confirm(`要刪除「${station.name}」嗎？`)) return;
-  if (currentStation().url === station.url) {
-    stop();
-    state.station = null;
-    state.current = null;
-  }
-  delete state.stars[station.url];
-  delete state.plays[station.url];
-  state.custom = state.custom.filter((s) => s.url !== station.url);
-  save();
-  renderRadio();
-  renderStations();
-}
-// 回傳 { url } 或 { error }
-function checkStationUrl(text) {
-  let url;
-  try {
-    url = new URL(text);
-  } catch {
-    return { error: "請輸入完整網址，例如 https://example.com/live.mp3" };
-  }
-  if (!/^https?:$/.test(url.protocol)) return { error: "網址要以 https:// 開頭。" };
-  if (url.protocol === "http:" && location.protocol === "https:") {
-    return { error: "瀏覽器會擋下 http:// 的串流，請改用 https:// 網址。" };
-  }
-  if (/\.(pls|m3u|asx|xspf)$/i.test(url.pathname)) {
-    return { error: "這是播放清單檔。請用記事本打開它，改貼裡面的串流網址。" };
-  }
-  if (allStations().some((s) => s.url === url.href)) return { error: "這個網址已經在電台清單裡。" };
-  return { url: url.href };
-}
-$("stationForm").onsubmit = (e) => {
-  e.preventDefault();
-  const { url, error } = checkStationUrl($("stationUrl").value.trim());
-  $("stationError").textContent = error || "";
-  if (error) return $("stationUrl").focus();
-  state.custom.push({ name: $("stationName").value.trim() || new URL(url).hostname, url });
-  e.target.reset();
-  $("addStation").open = false;
+// 先開始連線（瀏覽器只准在點下去的當下播放），地球儀載入好就跳出來
+function playWithPlace(s) {
   $("stationsDialog").close();
-  start(url);
-};
-// 名單抓不到時，其他分類照常使用
-fetch("data/top50.json", { cache: "no-cache" })
-  .then((response) => (response.ok ? response.json() : Promise.reject()))
-  .then((list) => {
-    top50 = list;
-    renderRadio();
-    if ($("stationsDialog").open) renderStations();
-  })
-  .catch(() => {});
-$("stationSearch").oninput = renderStations;
-$("openStations").onclick = () => {
-  $("addStation").open = $("backup").open = false;
-  openGroup = "";
-  $("stationSearch").value = "";
-  $("stationError").textContent = "";
-  renderStations();
-  $("stationsDialog").showModal();
-};
+  start(s.url);
+  needAll(PLACE_FILES)
+    .then(() => currentStation().url === s.url && showPlace(s))
+    .catch(() => {}); // 載入失敗就只播放
+}
 
 /* ---------- 天氣 ---------- */
 
@@ -1224,210 +928,6 @@ function renderPlace() {
   $("openMap").textContent = `${place} ▾ 四日預報`;
 }
 
-let map = null; // 全台縣市
-let townMap = null; // 縣市內的鄉鎮
-let spotMap = null; // 鄉鎮內的地點
-let picked = { county: "", town: "", spots: [] };
-function pickCounty(county) {
-  picked.county = county;
-  picked.town = "";
-  picked.townView = picked.spotView = null;
-  map?.select(county);
-  showHome();
-  $("townTitle").textContent = county;
-  $("townList").replaceChildren(
-    ...TOWNS[county].map(([town]) => {
-      const button = el("button", { type: "button", className: "box", textContent: town, onclick: () => pickTown(town) });
-      if (county === state.county && town === state.town) button.setAttribute("aria-current", "true");
-      return button;
-    }),
-  );
-  $("townDialog").showModal();
-  showTownMap(county);
-}
-// 下層地圖載入失敗時就收起來，照樣能用下方的清單選
-async function showTownMap(county) {
-  try {
-    const shapes = await loadCounty("shapes", county);
-    if (!shapes[TOWNS[county][0][0]]) throw new Error("shapes");
-    await needMapCode();
-    $("townMap").hidden = false;
-    townMap ??= await createMap($("townMap"), pickTown);
-    if (picked.county !== county) return;
-    picked.townView = areaView(shapes);
-    townMap.show(picked.townView);
-    townMap.select(county === state.county ? state.town : null);
-    showHome();
-  } catch {
-    $("townMap").hidden = true;
-  }
-}
-async function showSpotMap(county, town, spots) {
-  try {
-    const [shapes, villages] = await Promise.all([loadCounty("shapes", county), loadCounty("villages", county)]);
-    if (!shapes[town]) throw new Error("shapes");
-    await needMapCode();
-    $("spotMap").hidden = false;
-    spotMap ??= await createMap($("spotMap"), chooseSpot);
-    if (picked.county !== county || picked.town !== town) return;
-    picked.villages = villages[town] || {};
-    const hasVillages = Object.keys(picked.villages).length > 0;
-    picked.spotView = areaView(hasVillages ? picked.villages : { [town]: shapes[town] }, spots, shapes[town]);
-    spotMap.show(picked.spotView);
-    markSpot();
-  } catch {
-    $("spotMap").hidden = true;
-  }
-}
-/* 我的家：各層地圖都標出來，並用文字說明相對位置 */
-const homeName = () => `${state.home.county}${state.home.town}${state.home.spot}`;
-const DIRECTIONS = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
-// 從 a 看 b 的方向和直線距離
-function bearing([latA, lonA], [latB, lonB]) {
-  const north = (latB - latA) * 111;
-  const east = (lonB - lonA) * 111.3 * Math.cos((((latA + latB) / 2) * Math.PI) / 180);
-  const km = Math.hypot(north, east);
-  const way = DIRECTIONS[(Math.round(Math.atan2(east, north) / (Math.PI / 4)) + 8) % 8];
-  return { km, text: `${way}方，直線約 ${km < 10 ? km.toFixed(1) : Math.round(km)} 公里` };
-}
-const townAt = (county, town) => TOWNS[county].find(([name]) => name === town).slice(1);
-function countyAt(county) {
-  const towns = TOWNS[county];
-  return [1, 2].map((k) => towns.reduce((sum, t) => sum + t[k], 0) / towns.length);
-}
-function pickedPlace() {
-  const spot = picked.spots.find(([name]) => name === picked.choice);
-  return { county: picked.county, town: picked.town, spot: spot?.[0] || "", at: spot ? [spot[1], spot[2]] : townAt(picked.county, picked.town) };
-}
-function showHome() {
-  const { home } = state;
-  const point = home && [home.at[1], home.at[0]];
-  if (map) map.setHome(home && taiwanView().locate(point, home.county), home?.county);
-  $("mapHome").textContent = home ? `我的家：${homeName()}` : "選好地點後可以按「設為我的家」，地圖上就會標出來。";
-  if (!picked.county) return;
-
-  const sameCounty = home?.county === picked.county;
-  if (townMap && picked.townView) townMap.setHome(sameCounty ? picked.townView.locate(point, home.town) : null, home?.town);
-  $("townHome").textContent = !home
-    ? ""
-    : sameCounty
-      ? `我的家：${home.town}${home.spot}`
-      : `我的家（${homeName()}）在${picked.county}的${bearing(countyAt(picked.county), home.at).text}。`;
-  if (!picked.town) return;
-
-  const sameTown = sameCounty && home.town === picked.town;
-  if (spotMap && picked.spotView) spotMap.setHome(sameTown ? picked.spotView.locate(point, "") : null);
-  const place = pickedPlace();
-  const isHome = sameTown && home.spot === place.spot;
-  $("spotHome").textContent = !home ? "" : isHome ? "這裡就是我的家。" : `${place.spot || place.town}在我的家（${sameTown ? home.spot || home.town : homeName()}）的${bearing(home.at, place.at).text}。`;
-  $("setHome").textContent = isHome ? "取消我的家" : "設為我的家";
-  $("setHome").setAttribute("aria-pressed", isHome);
-}
-$("setHome").onclick = () => {
-  state.home = $("setHome").getAttribute("aria-pressed") === "true" ? null : pickedPlace();
-  save();
-  showHome();
-};
-
-// 在地圖上標出地點，並把它所在的村里塗色當作大概範圍
-function markSpot() {
-  const spot = picked.spots.find(([name]) => name === picked.choice);
-  const village = spot && areaContaining(picked.villages || {}, [spot[2], spot[1]]);
-  spotMap?.select(picked.choice, village);
-  $("spotNote").textContent = village
-    ? `${spot[0]}位在${picked.town}${village}。塗色處是${village}的範圍，只表示大概位置，不是${spot[0]}的正式界線。`
-    : "點地圖上的小點，或從下方清單選地點，會標出它所在的村里。";
-  showHome();
-}
-// 從地圖或清單選了一個地點
-function chooseSpot(name) {
-  picked.choice = name === picked.town ? "" : name;
-  $("placeSearch").value = "";
-  renderSpots();
-  markSpot();
-}
-
-const countyFiles = {}; // 每個縣市的地點（places）和界線（shapes）只下載一次
-function loadCounty(kind, county) {
-  const path = `data/${kind}/${Object.keys(TOWNS).indexOf(county)}.json`;
-  countyFiles[path] ??= fetch(path)
-    .then((response) => (response.ok ? response.json() : Promise.reject()))
-    .catch(() => {
-      delete countyFiles[path];
-      return {};
-    });
-  return countyFiles[path];
-}
-async function pickTown(town) {
-  const { county } = picked;
-  picked.town = town;
-  picked.spots = [];
-  picked.villages = {};
-  picked.spotView = null;
-  $("spotNote").textContent = "";
-  $("placeTitle").textContent = `${town}：選擇地點`;
-  $("placeSearch").value = "";
-  $("placeSearch").hidden = true;
-  const here = county === state.county && town === state.town;
-  picked.choice = (here && state.spot?.[0]) || "";
-  renderSpots();
-  $("placeDialog").showModal();
-  const spots = (await loadCounty("places", county))[town] || [];
-  if (picked.county !== county || picked.town !== town) return;
-  picked.spots = spots;
-  $("placeSearch").hidden = !spots.length;
-  renderSpots();
-  showSpotMap(county, town, spots);
-}
-function renderSpots() {
-  const query = $("placeSearch").value.trim();
-  const option = (value, text) =>
-    el(
-      "label",
-      {},
-      el("input", { type: "radio", name: "spot", value, defaultChecked: value === picked.choice, onchange: () => ((picked.choice = value), markSpot()) }),
-      el("span", { textContent: text }),
-    );
-  const names = picked.spots.map(([name]) => name).filter((name) => name.includes(query));
-  $("placeList").replaceChildren(
-    ...(query ? [] : [option("", `整個${picked.town}`)]),
-    ...names.map((name) => option(name, name)),
-    ...(query && !names.length ? [el("p", { className: "empty", textContent: "找不到這個地點。" })] : []),
-  );
-}
-$("placeSearch").oninput = renderSpots;
-$("openMap").onclick = async () => {
-  $("mapDialog").showModal();
-  try {
-    await needMapCode();
-    if (!map) {
-      map = await createMap($("map"), pickCounty);
-      map.show(taiwanView());
-    }
-    map.select(state.county);
-    showHome();
-  } catch {
-    // 地圖載入失敗（離線或不支援 3D）時，改用縣市按鈕
-    const buttons = Object.keys(TOWNS).map((name) =>
-      el("button", { type: "button", className: "box", textContent: name, onclick: () => pickCounty(name) }),
-    );
-    $("map").replaceChildren(
-      el("p", { className: "empty", textContent: "3D 地圖無法載入，請直接點選縣市。" }),
-      el("div", { className: "towns" }, ...buttons),
-    );
-  }
-};
-$("townDialog").onclose = () => map?.select(state.county);
-$("placeForm").onsubmit = (e) => {
-  e.preventDefault();
-  state.county = picked.county;
-  state.town = picked.town;
-  state.spot = picked.spots.find(([name]) => name === picked.choice) || null;
-  save();
-  renderPlace();
-  for (const id of ["placeDialog", "townDialog", "mapDialog"]) $(id).close();
-  loadForecast();
-};
 if (!TOWNS[state.county]?.some(([name]) => name === state.town)) {
   state.county = "嘉義縣";
   state.town = "竹崎鄉";
@@ -1725,7 +1225,6 @@ function alarmForm(alarm, i) {
 }
 /* 超慢跑：節拍、計時和動畫都在 jog.js，點字卡才載入 */
 const JOG_ICON = stroke('<circle cx="14.500" cy="4" r="2"/><path d="M13 8.500l-1.500 5.500 3.500 2.500-.5 5M11.500 14l-2 3.500H5.500M13 8.500L9 9.500l-1.500 3M13 8.500l2.500 3 3-.5M2.500 7.500h3M2 11h2.500"/>');
-let jogCode = null;
 function renderJogCard(problem = "") {
   const [name, note] = jogging ? [timeText(jogLeft()), "超慢跑進行中"] : ["超慢跑", problem || "每分鐘 180 步的節拍"];
   $("openJog").replaceChildren(svg(JOG_ICON), el("strong", { textContent: name }), el("small", { textContent: note }));
@@ -1733,9 +1232,8 @@ function renderJogCard(problem = "") {
 }
 $("openJog").onclick = async () => {
   try {
-    await (jogCode ??= loadScript("jog.js"));
+    await need("jog.js");
   } catch {
-    jogCode = null; // 下次再試
     return renderJogCard("載入失敗，請再點一次");
   }
   openJog();
@@ -1943,149 +1441,9 @@ for (const dialog of document.querySelectorAll("dialog")) {
   dialog.addEventListener("click", (e) => e.target === dialog && e.offsetY < 0 && dialog.close());
 }
 
-/* ---------- 匯出和匯入這台的設定 ---------- */
-
-// 天氣暫存和進行中的倒數只屬於這台，不搬
-const { forecast: _forecast, timer: _timer, ...PORTABLE } = state;
-function backupText() {
-  const settings = Object.fromEntries(Object.keys(PORTABLE).map((key) => [key, state[key]]));
-  return JSON.stringify({ app: "webradio", version: APP_VERSION.slice(3), exported: new Date().toISOString(), settings }, null, 2);
-}
-// 匯入的內容可能被改過或不完整，每一項都檢查過才用，不合的略過，這台維持原來的值
-const isText = (v, max = 300) => typeof v === "string" && v.length <= max;
-const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
-const isPercent = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
-const isFlag = (v) => typeof v === "boolean";
-const isSound = (v) => ["eagle", "frogs"].includes(v);
-const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
-const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const isStream = (v) => {
-  try {
-    return isText(v, 2000) && /^https?:$/.test(new URL(v).protocol);
-  } catch {
-    return false;
-  }
-};
-const isStation = (s) =>
-  isObject(s) && isStream(s.url) && [s.name, s.area, s.group].every((v) => isText(v)) && (s.cc === undefined || /^[A-Z]{2}$/.test(s.cc)) && (s.city === undefined || isText(s.city));
-const isTown = (county, town) => isText(county) && Object.hasOwn(TOWNS, county) && TOWNS[county].some(([name]) => name === town);
-const isPoint = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
-const keep = (test) => (list) => (Array.isArray(list) ? list.filter(test) : undefined);
-const keepEntries = (test) => (map) => (isObject(map) ? Object.fromEntries(Object.entries(map).filter(test)) : undefined);
-const only = (test) => (v) => (test(v) ? v : undefined);
-const IMPORTS = {
-  title: only((v) => isText(v, 14) && v.trim()),
-  hours: only((v) => ["12", "24"].includes(v)),
-  theme: only((v) => THEMES.some(([id]) => id === v)),
-  spot: only((v) => v === null || (Array.isArray(v) && isText(v[0]) && isPoint(v[1], v[2]))),
-  placeDefault: only(Number.isInteger),
-  home: only((v) => v === null || (isObject(v) && isTown(v.county, v.town) && isText(v.spot) && Array.isArray(v.at) && isPoint(...v.at))),
-  volume: only(isPercent),
-  muted: only(isFlag),
-  station: only((v) => v === null || isStream(v)),
-  current: only((v) => v === null || isStation(v)),
-  custom: keep((s) => isObject(s) && isText(s.name) && isStream(s.url)),
-  stars: keepEntries(([url, s]) => isStation(s) && s.url === url),
-  plays: keepEntries(([url, count]) => isStream(url) && Number.isInteger(count) && count > 0),
-  events: keep((e) => isObject(e) && isText(e.id) && isDate(e.date) && (e.time === "" || isTime(e.time)) && isText(e.text, 1000)),
-  alarms: keep((a) => isObject(a) && isTime(a.time) && isFlag(a.on) && isText(a.text ?? "", 1000) && ["eagle", "frogs", "voice", "silent", undefined].includes(a.sound)),
-  alarmVolume: only(isPercent),
-  chime: only((v) => ["0", "1", "2"].includes(v)),
-  keepAwake: only(isFlag),
-  translate: only(isFlag),
-  timerSound: only(isSound),
-  jog: only((v) => [20, 30, 40, 60].includes(v)),
-  jogVolume: only(isPercent),
-  sleep: only((v) => v === 0 || SLEEP_TIMES.includes(v)),
-  mood: only((v) => v === null || (isObject(v) && isDate(v.date) && MOODS.some(([id]) => id === v.id))),
-};
-function readBackup(text) {
-  let data;
-  try {
-    data = JSON.parse(text.trim());
-  } catch {
-    throw new Error("內容不完整或不是設定檔，請重新複製一次。");
-  }
-  if (data?.app !== "webradio" || !isObject(data.settings)) throw new Error("這不是網路收音機匯出的設定。");
-  const settings = {};
-  for (const [key, check] of Object.entries(IMPORTS)) {
-    const value = key in data.settings ? check(data.settings[key]) : undefined;
-    if (value !== undefined) settings[key] = value;
-  }
-  // 縣市和鄉鎮要一起換，地點也跟著
-  if (isTown(data.settings.county, data.settings.town)) Object.assign(settings, { county: data.settings.county, town: data.settings.town });
-  else delete settings.spot;
-  return settings;
-}
-const backupNote = (text, error) => {
-  $("backupNote").textContent = text;
-  $("backupNote").classList.toggle("error", Boolean(error));
-};
-const IMPORTED_KEY = "webradio-imported";
-function importBackup(text) {
-  let settings;
-  try {
-    if (!text.trim()) throw new Error("還沒有內容。請先貼上，或選擇 JSON 檔。");
-    settings = readBackup(text);
-  } catch (error) {
-    return backupNote(error.message, true);
-  }
-  const count = (key) => Object.keys(settings[key] || {}).length;
-  const place = settings.county ? `、氣象地點 ${settings.county}${settings.town}${settings.spot?.[0] || ""}` : "";
-  const summary = `常用電台 ${count("stars")} 台、自己加的電台 ${count("custom")} 台、行事曆 ${count("events")} 件、鬧鐘 ${count("alarms")} 個${place}`;
-  if (!confirm(`要匯入嗎？\n${summary}，以及配色等其他設定。\n\n這台原來的設定會被取代，無法復原。`)) return backupNote("沒有匯入，這台的設定不變。");
-  Object.assign(state, settings);
-  save();
-  try {
-    sessionStorage.setItem(IMPORTED_KEY, `匯入完成：${summary}。`);
-  } catch {
-    // 不能暫存時只是少一句完成訊息
-  }
-  location.reload(); // 重新整理，全部畫面才會套用新設定
-}
-$("backupCopy").onclick = async () => {
-  const text = backupText();
-  try {
-    await navigator.clipboard.writeText(text);
-    backupNote("已複製。到另一台打開這個網站的「選台」，在這裡按「從剪貼簿貼上」。");
-  } catch {
-    $("backupText").value = text;
-    $("backupText").select();
-    backupNote("瀏覽器不讓網頁直接複製。內容已放在上面的框並選取，請自己複製。", true);
-  }
-};
-$("backupSave").onclick = () => {
-  const url = URL.createObjectURL(new Blob([backupText()], { type: "application/json" }));
-  const link = el("a", { href: url, download: `webradio-settings-${dateKey(new Date())}.json` });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  backupNote("已開始下載。把檔案傳到另一台，再按「選擇 JSON 檔」。");
-};
-$("backupPaste").onclick = async () => {
-  let text;
-  try {
-    text = await navigator.clipboard.readText();
-  } catch {
-    $("backupText").focus();
-    return backupNote("瀏覽器不讓網頁讀取剪貼簿。請在上面的框長按（電腦按 Ctrl+V）貼上，再按「匯入」。", true);
-  }
-  $("backupText").value = text;
-  importBackup(text);
-};
-$("backupOpen").onclick = () => $("backupFile").click();
-$("backupFile").onchange = async (e) => {
-  const [file] = e.target.files;
-  if (!file) return;
-  const text = file.size > 5e6 ? "" : await file.text().catch(() => "");
-  e.target.value = ""; // 同一個檔案可以再選一次
-  if (!text) return backupNote("讀不到這個檔案，請確認是匯出的 JSON 檔。", true);
-  importBackup(text);
-};
-$("backupImport").onclick = () => importBackup($("backupText").value);
-
 /* ---------- 啟動 ---------- */
+
+const IMPORTED_KEY = "webradio-imported"; // 匯入後重新整理，要顯示的完成訊息
 
 applyTheme();
 renderTitle();
@@ -2108,8 +1466,6 @@ try {
 } catch {
   // 不能暫存時只是少一句完成訊息
 }
-// 首頁顯示完才載入字幕按鈕的程式
-addEventListener("load", () => setTimeout(() => typeof captions === "undefined" && loadScript("captions.js").catch(() => {}), 300));
 setInterval(() => tick(), 1000);
 setInterval(() => loadForecast(), 30 * 60000);
 document.addEventListener("visibilitychange", () => {
