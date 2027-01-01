@@ -1017,14 +1017,23 @@ const HIGH_CLOUD = '<path class="drift" d="M7 14.5h10a3.7 3.7 0 0 0 .5-7.35A5.7 
 const drops = (paths) => paths.map((d, i) => `<path class="drop" style="--i:${i}" d="${d}"/>`).join("");
 const ICONS = {
   sun: '<circle cx="12" cy="12" r="4.5"/><path class="rays" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
+  // 晴時多雲：太陽前面有一朵雲飄過
+  partly: '<g class="sunny"><circle cx="15.500" cy="8.500" r="3.800"/><path class="rays" d="M15.500 1v1.600M8 8.500h1.600M21.400 8.500H23M10.200 3.200l1.100 1.100M20.800 3.200l-1.100 1.100M20.800 13.800l-1.100-1.100"/></g><path class="front" d="M5.500 21h9a3.700 3.700 0 0 0 .5-7.350A5.400 5.400 0 0 0 4.700 14.800 3.150 3.150 0 0 0 5.500 21z"/>',
   cloud: CLOUD,
   // 陰天：兩朵實心烏雲前後交錯飄過
   overcast: '<path class="dark back" d="M10.500 12h9a3.300 3.300 0 0 0 .5-6.560A5 5 0 0 0 10.200 6.300 2.900 2.900 0 0 0 10.500 12z"/><path class="dark" d="M6 19.500h10.500a4.100 4.100 0 0 0 .6-8.150A6.200 6.200 0 0 0 5 12.400 3.600 3.600 0 0 0 6 19.500z"/>',
   fog: `${HIGH_CLOUD}<path class="mist" d="M4 18h16"/><path class="mist back" d="M7 21.5h10"/>`,
   drizzle: `${HIGH_CLOUD}${drops(["M8 17.5l-.7 1.5", "M12.5 17.5l-.7 1.5", "M17 17.5l-.7 1.5", "M10 21l-.4 1", "M14.500 21l-.4 1"])}`,
-  rain: `${HIGH_CLOUD}${drops(["M8.500 17.500l-2 5", "M13 17.500l-2 5", "M17.500 17.500l-2 5"])}`,
+  // 小雨、中雨、大雨：雨滴越來越多、越快，大雨是實心烏雲
+  lightrain: `${HIGH_CLOUD}${drops(["M9.800 17.800l-1.400 3.500", "M15.800 17.800l-1.400 3.500"])}`,
+  rain: `${HIGH_CLOUD}${drops(["M7.500 17.500l-1.700 4.300", "M11.500 17.500l-1.700 4.300", "M15.500 17.500l-1.700 4.300", "M19.500 17.500l-1.700 4.300"])}`,
+  heavyrain: `${HIGH_CLOUD.replace("drift", "drift full")}<g stroke-width="2.100">${drops(["M6.500 17.200l-2.200 5.500", "M9.800 17.200l-2.200 5.500", "M13.100 17.200l-2.200 5.500", "M16.400 17.200l-2.200 5.500", "M19.700 17.200l-2.200 5.500"])}</g>`,
+  // 凍雨：雨滴之間有小冰晶
+  sleet: `${HIGH_CLOUD}${drops(["M7.500 17.500l-1.500 4", "M19 17.500l-1.500 4"])}<path class="ice" stroke-width="1.200" d="M12.600 16.700v5.600M10.200 18.100l4.800 2.800M15 18.100l-4.800 2.800"/>`,
   snow: `${HIGH_CLOUD}<g stroke-width="2.600">${drops(["M8 18v.01", "M12 18v.01", "M16 18v.01", "M10 21.500v.01", "M14 21.500v.01"])}</g>`,
-  thunder: `${HIGH_CLOUD}<path class="bolt" d="M12.500 14.500l-2.500 4h4l-2.500 4"/>`,
+  thunder: `${HIGH_CLOUD}<path class="bolt" d="M12.500 14.500l-2.500 4h4l-2.500 4"/>${drops(["M6.800 17.800l-1.500 3.800", "M19 17.800l-1.500 3.800"])}`,
+  // 雷雨冰雹：落下的是冰粒
+  hail: `${HIGH_CLOUD}<path class="bolt" d="M12.500 14.500l-2.500 4h4l-2.500 4"/>${["6 18", "18.300 18", "7.500 21.500", "17 21.500"].map((at, i) => `<circle class="drop" style="--i:${i}" cx="${at.split(" ")[0]}" cy="${at.split(" ")[1]}" r="1.250"/>`).join("")}`,
   thermo: '<path d="M10 13.500V5a2 2 0 0 1 4 0v8.500a4.200 4.200 0 1 1-4 0z"/><path d="M12 9v8" stroke-width="2.600"/><circle cx="12" cy="17.300" r="1.300"/>',
 };
 function icon(name) {
@@ -1035,18 +1044,18 @@ function icon(name) {
 // WMO 天氣代碼
 const WMO = [
   [[0], "晴", "sun"],
-  [[1], "晴時多雲", "sun"],
+  [[1], "晴時多雲", "partly"],
   [[2], "多雲", "cloud"],
   [[3], "陰", "overcast"],
   [[45, 48], "霧", "fog"],
   [[51, 53, 55], "毛毛雨", "drizzle"],
-  [[56, 57, 66, 67], "凍雨", "rain"],
-  [[61, 80], "小雨", "rain"],
+  [[56, 57, 66, 67], "凍雨", "sleet"],
+  [[61, 80], "小雨", "lightrain"],
   [[63, 81], "中雨", "rain"],
-  [[65, 82], "大雨", "rain"],
+  [[65, 82], "大雨", "heavyrain"],
   [[71, 73, 75, 77, 85, 86], "下雪", "snow"],
   [[95], "雷雨", "thunder"],
-  [[96, 99], "雷雨冰雹", "thunder"],
+  [[96, 99], "雷雨冰雹", "hail"],
 ];
 const describe = (code) => WMO.find(([codes]) => codes.includes(code)) || [[], "—", "cloud"];
 

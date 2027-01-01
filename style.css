@@ -263,7 +263,6 @@ svg { fill: currentColor; display: block; }
   place-items: center;
   width: calc(68 * var(--u));
   height: calc(68 * var(--u));
-  border-radius: 50%;
   background: var(--red);
   color: var(--cal);
   font-size: calc(46 * var(--u));
@@ -391,7 +390,8 @@ svg { fill: currentColor; display: block; }
 .forecast { display: grid; grid-template-columns: repeat(4, 1fr); height: calc(125 * var(--u)); margin-top: calc(5 * var(--u)); }
 .day { padding-top: calc(1 * var(--u)); text-align: center; }
 .day + .day { border-left: max(1px, calc(1.5 * var(--u))) solid var(--wx-line); }
-.day:first-child { background: var(--wx-today); }
+.day { --paper: var(--bg); } /* 圖示裡遮住後面東西的底色 */
+.day:first-child { --paper: var(--wx-today); background: var(--wx-today); }
 .day p { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--u)); height: calc(40 * var(--u)); white-space: nowrap; }
 .day svg { width: calc(60 * var(--u)); height: calc(60 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 /* 動畫圖示那一行高一點，日期和溫度兩行讓出高度 */
@@ -403,15 +403,23 @@ svg { fill: currentColor; display: block; }
 @keyframes shine { 50% { opacity: .25; transform: rotate(22.5deg) scale(.86); } }
 .day .drift { animation: drift 5s ease-in-out infinite alternate; }
 @keyframes drift { from { transform: translateX(-1px); } to { transform: translateX(1px); } }
-.day .dark { fill: currentColor; stroke: var(--bg); stroke-width: 1.2; animation: gloom 4.5s ease-in-out infinite alternate; }
-.day .dark.back { fill: color-mix(in srgb, currentColor 50%, var(--bg)); animation: gloom-back 6s ease-in-out infinite alternate; }
-.day:first-child .dark { stroke: var(--wx-today); }
+.day .i-partly .rays { transform-origin: 15.5px 8.5px; }
+.day .front { fill: var(--paper); animation: front 5s ease-in-out infinite alternate; }
+@keyframes front { from { transform: translateX(-1px); } to { transform: translateX(4px); } }
+.day .full, .day .i-hail .drop { fill: currentColor; }
+.day .ice { transform-origin: 12.6px 19.5px; animation: ice 2.6s ease-in-out infinite; }
+@keyframes ice { 50% { opacity: .35; transform: rotate(30deg) scale(.8); } }
+.day .dark { fill: currentColor; stroke: var(--paper); stroke-width: 1.2; animation: gloom 4.5s ease-in-out infinite alternate; }
+.day .dark.back { fill: color-mix(in srgb, currentColor 50%, var(--paper)); animation: gloom-back 6s ease-in-out infinite alternate; }
 @keyframes gloom { from { transform: translateX(-1.300px); } to { transform: translateX(2.300px); } }
 @keyframes gloom-back { from { transform: translateX(1.200px); } to { transform: translateX(-5px); } }
 .day .mist { animation: drift 3s ease-in-out infinite alternate; }
 .day .mist.back { animation-direction: alternate-reverse; }
 .day .drop { animation: fall 1.3s linear calc(var(--i) * -.47s) infinite; }
-.day .i-rain .drop { animation-duration: .9s; animation-delay: calc(var(--i) * -.37s); }
+.day .i-lightrain .drop { animation-duration: 1.5s; animation-delay: calc(var(--i) * -.75s); }
+.day :is(.i-rain, .i-sleet, .i-thunder) .drop { animation-duration: .95s; animation-delay: calc(var(--i) * -.37s); }
+.day .i-heavyrain .drop { animation-duration: .55s; animation-delay: calc(var(--i) * -.21s); }
+.day .i-hail .drop { stroke: none; animation-duration: .75s; animation-delay: calc(var(--i) * -.29s); }
 .day .i-snow .drop { animation-duration: 2.8s; animation-delay: calc(var(--i) * -1.1s); }
 @keyframes fall {
   from { opacity: 0; transform: translate(.8px, -2px); }
@@ -429,11 +437,11 @@ svg { fill: currentColor; display: block; }
 [data-theme="mono"] .bars i { background: var(--ink); }
 .temp svg, .high { color: var(--red); }
 .low { color: var(--blue); }
-.i-sun { color: #d97a00; }
-.i-cloud, .i-overcast, .i-fog { color: #5d7f9c; }
-.i-drizzle, .i-rain { color: var(--blue); }
+.i-sun, [data-theme="scifi"] .i-partly .sunny { color: #d97a00; }
+.i-partly, .i-cloud, .i-overcast, .i-fog { color: #5d7f9c; }
+.i-drizzle, .i-lightrain, .i-rain, .i-heavyrain, .i-sleet { color: var(--blue); }
 .i-snow { color: #2f93b8; }
-.i-thunder { color: #8a4fd0; }
+.i-thunder, .i-hail { color: #8a4fd0; }
 .forecast .msg { grid-column: 1 / -1; align-self: center; text-align: center; }
 .msg .box { margin-left: calc(10 * var(--u)); }
 
