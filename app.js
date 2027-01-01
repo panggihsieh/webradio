@@ -116,13 +116,26 @@ $("titleInput").onkeydown = (e) => {
 
 /* ---------- 時鐘與農曆 ---------- */
 
-const lunarFormat = new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "long", day: "numeric" });
+// 各家瀏覽器給的農曆格式不同：日期可能是「24」或「廿四」，月份可能是「11」「冬月」或「十一月」，閏月是「6bis」或「閏六月」
+const lunarFormats = ["en-u-ca-chinese-nu-latn", "zh-TW-u-ca-chinese"].map((locale) => new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric" }));
+const LUNAR_MONTHS = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月(冬月)", "十二月(臘月)"];
+function lunarNumber(text = "") {
+  const digits = text.normalize("NFKC").match(/\d+/);
+  if (digits) return Number(digits[0]);
+  const plain = text.replace(/[閏闰初月日]/g, "").replace("正", "一").replace("冬", "十一").replace(/[臘腊]/, "十二").replace("廿", "二十").replace("卅", "三十");
+  const [, tens, ten, ones] = plain.match(/^([一二三]?)(十?)([一二三四五六七八九]?)$/) || [];
+  const value = (c) => "一二三四五六七八九".indexOf(c) + 1;
+  if (ten) return (tens ? value(tens) : 1) * 10 + (ones ? value(ones) : 0);
+  return tens || ones ? value(tens || ones) : NaN;
+}
 function lunar(date) {
-  const parts = Object.fromEntries(lunarFormat.formatToParts(date).map((p) => [p.type, p.value]));
-  const month = parts.month
-    .replace(/冬月|十一月/, "十一月(冬月)")
-    .replace(/臘月|腊月|十二月/, "十二月(臘月)");
-  return { month, day: parseInt(parts.day, 10) };
+  for (const format of lunarFormats) {
+    if (format.resolvedOptions().calendar !== "chinese") continue;
+    const parts = Object.fromEntries(format.formatToParts(date).map((p) => [p.type, p.value]));
+    const [month, day] = [lunarNumber(parts.month), lunarNumber(parts.day)];
+    if (LUNAR_MONTHS[month - 1] && day >= 1 && day <= 30) return { month: (/bis|[閏闰]/i.test(parts.month) ? "閏" : "") + LUNAR_MONTHS[month - 1], day };
+  }
+  return null; // 這個瀏覽器沒有農曆
 }
 
 const digits = [...document.querySelectorAll(".digit")];
@@ -147,8 +160,8 @@ function tick(force) {
     const followToday = !shownDay || `${viewYear}-${pad(viewMonth + 1)}` === shownDay.slice(0, 7);
     shownDay = day;
     const l = lunar(now);
-    $("lunarMonth").textContent = l.month;
-    $("lunarDay").textContent = `${l.day}日`;
+    $("lunarMonth").textContent = l ? l.month : "";
+    $("lunarDay").textContent = l ? `${l.day}日` : "—";
     $("lunarTerm").textContent = TERMS[termOf(now)];
     renderMood();
     if (followToday) showToday();
