@@ -287,6 +287,7 @@ function renderRadio() {
   const s = currentStation();
   const text = { stopped: "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
   $("radioMeta").textContent = `${s.group} · ${placeOf(s)} / ${text}`;
+  $("stationArea").textContent = $("radioMeta").textContent;
   $("radioName").textContent = s.name;
   const starred = Boolean(state.stars[s.url]);
   $("radioStar").setAttribute("aria-pressed", starred);
@@ -298,12 +299,154 @@ function renderRadio() {
   document.body.classList.toggle("playing", status === "playing");
   $("play").setAttribute("aria-label", active ? "停止" : "播放");
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: `${s.group} · ${placeOf(s)}` });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: song || s.name, artist: song ? s.name : `${s.group} · ${placeOf(s)}` });
     navigator.mediaSession.playbackState = active ? "playing" : "paused";
   }
 }
 function setStatus(next) {
   status = next;
+  renderRadio();
+  closePlaceSoon();
+}
+
+/* 正在播放的曲名：電台要有提供、而且允許網頁讀取才拿得到，拿不到就不顯示 */
+const SONG_EVERY = 25000;
+const RADIO_FRANCE = { francemusique: 4, fip: 7, francemusiquebaroque: 408, francemusiqueopera: 409 };
+let song = "";
+let songTimer = 0;
+let songSession = -1;
+const songSource = {}; // 網址 → 讀得到曲名的方法；null 表示都試過了
+
+async function getText(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+}
+const getJson = async (url) => JSON.parse(await getText(url));
+const songOf = (artist, title) => [artist, title].filter(Boolean).join(" - ");
+
+// 串流裡夾帶的曲名：每隔 icy-metaint 個位元組插一段，讀到第一段就斷線
+async function readIcy(url) {
+  const control = new AbortController();
+  const limit = setTimeout(() => control.abort(), 8000);
+  try {
+    const response = await fetch(url, { headers: { "Icy-MetaData": "1" }, signal: control.signal });
+    const every = Number(response.headers.get("icy-metaint"));
+    if (!response.ok || !every || every > 65536) throw new Error("icy");
+    const reader = response.body.getReader();
+    let data = new Uint8Array(0);
+    while (data.length <= every || data.length < every + 1 + data[every] * 16) {
+      const { done, value } = await reader.read();
+      if (done) throw new Error("icy");
+      const joined = new Uint8Array(data.length + value.length);
+      joined.set(data);
+      joined.set(value, data.length);
+      data = joined;
+    }
+    const block = data.subarray(every + 1, every + 1 + data[every] * 16);
+    let text;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(block);
+    } catch {
+      text = new TextDecoder("windows-1252").decode(block);
+    }
+    return text.match(/StreamTitle='(.*?)';/)?.[1] || "";
+  } finally {
+    clearTimeout(limit);
+    control.abort();
+  }
+}
+// 依網址列出可以試的方法，越前面越省流量
+function songReaders(url) {
+  const { origin, hostname, pathname } = new URL(url);
+  const last = pathname.split("/").filter(Boolean).pop() || "";
+  const french = hostname === "icecast.radiofrance.fr" && RADIO_FRANCE[last.split("-")[0]];
+  if (french) {
+    return [
+      async () => {
+        const now = Date.now() / 1000;
+        const steps = Object.values((await getJson(`https://api.radiofrance.fr/livemeta/pull/${french}`)).steps);
+        const step = steps.filter((s) => s.start <= now && now < s.end).sort((a, b) => b.depth - a.depth)[0];
+        return step ? songOf(step.composers || step.authors, step.title) : "";
+      },
+    ];
+  }
+  if (hostname.endsWith(".stream.laut.fm")) {
+    return [
+      async () => {
+        const { artist, title } = await getJson(`https://api.laut.fm/station/${last}/current_song`);
+        return songOf(artist?.name, title);
+      },
+    ];
+  }
+  if (hostname.endsWith(".streamtheworld.com")) {
+    return [
+      async () => {
+        const mount = encodeURIComponent(last.replace(/\.\w+$/, ""));
+        const xml = await getText(`https://np.tritondigital.com/public/nowplaying?mountName=${mount}&numberToFetch=1&eventType=track`);
+        const list = [...new DOMParser().parseFromString(xml, "text/xml").querySelectorAll("property")];
+        const of = (name) => list.find((p) => p.getAttribute("name") === name)?.textContent.trim();
+        return songOf(of("track_artist_name"), of("cue_title"));
+      },
+    ];
+  }
+  const readers = [];
+  const azura = pathname.match(/^\/listen\/([^/]+)\//);
+  if (azura) readers.push(async () => (await getJson(`${origin}/api/nowplaying/${azura[1]}`)).now_playing.song.text);
+  readers.push(async () => {
+    const sources = [(await getJson(`${origin}/status-json.xsl`)).icestats.source].flat();
+    return sources.find((s) => s?.listenurl?.endsWith(pathname)).title || "";
+  });
+  readers.push(() => readIcy(url));
+  return readers;
+}
+const SITE = /https?:|www\.|\.(com|net|org|fm)\b/i;
+// 去掉廣告網址、編號和電台自己的名字
+function cleanSong(text, station) {
+  const plain = (/&#?\w+;/.test(text) ? new DOMParser().parseFromString(text, "text/html").documentElement.textContent : text)
+    .split(/\s+\|\s+/)
+    .filter((part) => !SITE.test(part))
+    .join(" | ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s\-–*]+|[\s\-–*]+$/g, "");
+  if (!/\p{L}/u.test(plain)) return "";
+  return plain.toLowerCase() === station.name.toLowerCase() ? "" : plain;
+}
+async function readSong(station) {
+  const { url } = station;
+  if (songSource[url] === null || station.hls || /\.m3u8($|\?)/i.test(url)) return null;
+  for (const read of songSource[url] ? [songSource[url]] : songReaders(url)) {
+    try {
+      const text = cleanSong(String((await read()) || ""), station);
+      songSource[url] = read;
+      return text;
+    } catch {
+      // 這個方法不行，換下一個
+    }
+  }
+  songSource[url] ??= null;
+  return songSource[url] ? song : null; // 之前讀得到、這次斷線，就先留著舊的
+}
+async function pollSong(id) {
+  const text = await readSong(currentStation());
+  if (id !== session || text === null) return;
+  showSong(text);
+  songTimer = setTimeout(() => pollSong(id), SONG_EVERY);
+}
+function showSong(text) {
+  if (text === song) return;
+  song = text;
+  const line = $("radioSong");
+  const inner = line.firstElementChild;
+  inner.textContent = text && `♪ ${text}`;
+  line.title = text;
+  line.hidden = !text;
+  document.body.classList.toggle("has-song", Boolean(text));
+  // 太長的曲名左右慢慢捲動
+  const extra = inner.scrollWidth - line.clientWidth;
+  line.classList.toggle("long", extra > 0);
+  inner.style.setProperty("--shift", `${(-extra / line.clientWidth) * 100}cqw`);
+  inner.style.setProperty("--time", `${4 + extra / 25}s`);
   renderRadio();
 }
 
@@ -325,6 +468,8 @@ function loadHls() {
 function disconnect() {
   session++;
   clearTimeout(timer);
+  clearTimeout(songTimer);
+  showSong("");
   hls?.destroy();
   hls = null;
   audio.pause();
@@ -352,6 +497,10 @@ async function connect() {
       save();
     }
     setStatus("playing");
+    if (songSession !== id) {
+      songSession = id;
+      pollSong(id);
+    }
   };
   audio.onwaiting = () => {
     if (id !== session) return;
@@ -508,6 +657,41 @@ async function openGlobe() {
     $("globe").hidden = true; // 不支援 3D 或離線時，用下方的國家按鈕選
   }
 }
+// 點了電台：先跳出地球儀標出國家，同時開始連線；播放 5 秒後地球儀自動消失
+const PLACE_TIME = 5000;
+let placeGlobe = null;
+let placeReady = false;
+let placeTimer = 0;
+function closePlaceSoon() {
+  clearTimeout(placeTimer);
+  if (placeReady && status === "playing") placeTimer = setTimeout(() => $("stationDialog").close(), PLACE_TIME);
+}
+function pickFromList(s) {
+  const onGlobe = !$("globeBox").hidden; // 已經在地球儀上選台，就不用再跳一次
+  $("stationsDialog").close();
+  const code = countryOf(s);
+  if (!onGlobe && COUNTRY_AT[code]) showStationPlace(s, code);
+  start(s.url);
+}
+async function showStationPlace(s, code) {
+  clearTimeout(placeTimer);
+  placeReady = false;
+  $("stationPlace").textContent = s.name;
+  $("stationGlobe").hidden = false;
+  $("stationDialog").showModal();
+  try {
+    placeGlobe ??= createGlobe($("stationGlobe"), () => {});
+    const globe = await placeGlobe;
+    globe.show([{ code, name: countryName.of(code), at: COUNTRY_AT[code] }]);
+    globe.select(code);
+  } catch {
+    placeGlobe = null;
+    $("stationGlobe").hidden = true;
+  }
+  placeReady = true;
+  closePlaceSoon();
+}
+$("stationDialog").addEventListener("close", () => clearTimeout(placeTimer));
 const listens = (s) => state.plays[s.url] || 0;
 // 加星的排最前面，其餘依自己的收聽次數；沒聽過的熱門電台維持點播數排序
 const byHabit = (list) => [...list].sort((a, b) => Boolean(state.stars[b.url]) - Boolean(state.stars[a.url]) || listens(b) - listens(a));
@@ -545,10 +729,7 @@ function stationCard(s, current) {
     {
       type: "button",
       className: "pick",
-      onclick: () => {
-        $("stationsDialog").close();
-        start(s.url);
-      },
+      onclick: () => pickFromList(s),
     },
     s.name,
     el("small", { textContent: s.custom ? new URL(s.url).hostname : placeOf(s) }),
@@ -670,16 +851,18 @@ $("openStations").onclick = () => {
 
 /* ---------- 天氣 ---------- */
 
-const CLOUD = '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z"/>';
-const HIGH_CLOUD = '<path d="M7 14.5h10a3.7 3.7 0 0 0 .5-7.35A5.7 5.7 0 0 0 6.5 8.2 3.2 3.2 0 0 0 7 14.5z"/>';
+const CLOUD = '<path class="drift" d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z"/>';
+const HIGH_CLOUD = '<path class="drift" d="M7 14.5h10a3.7 3.7 0 0 0 .5-7.35A5.7 5.7 0 0 0 6.5 8.2 3.2 3.2 0 0 0 7 14.5z"/>';
+// 一滴一滴分開畫，動畫才能錯開落下
+const drops = (paths) => paths.map((d, i) => `<path class="drop" style="--i:${i}" d="${d}"/>`).join("");
 const ICONS = {
-  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
+  sun: '<circle cx="12" cy="12" r="4.5"/><path class="rays" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
   cloud: CLOUD,
-  fog: `${HIGH_CLOUD}<path d="M4 18h16M7 21.5h10"/>`,
-  drizzle: `${HIGH_CLOUD}<path d="M8 17.5l-.7 1.5M12.5 17.5l-.7 1.5M17 17.5l-.7 1.5M10 21l-.4 1M14.500 21l-.4 1"/>`,
-  rain: `${HIGH_CLOUD}<path d="M8.500 17.500l-2 5M13 17.500l-2 5M17.500 17.500l-2 5"/>`,
-  snow: `${HIGH_CLOUD}<path d="M8 18v.01M12 18v.01M16 18v.01M10 21.500v.01M14 21.500v.01" stroke-width="2.600"/>`,
-  thunder: `${HIGH_CLOUD}<path d="M12.500 14.500l-2.500 4h4l-2.500 4"/>`,
+  fog: `${HIGH_CLOUD}<path class="mist" d="M4 18h16"/><path class="mist back" d="M7 21.5h10"/>`,
+  drizzle: `${HIGH_CLOUD}${drops(["M8 17.5l-.7 1.5", "M12.5 17.5l-.7 1.5", "M17 17.5l-.7 1.5", "M10 21l-.4 1", "M14.500 21l-.4 1"])}`,
+  rain: `${HIGH_CLOUD}${drops(["M8.500 17.500l-2 5", "M13 17.500l-2 5", "M17.500 17.500l-2 5"])}`,
+  snow: `${HIGH_CLOUD}<g stroke-width="2.600">${drops(["M8 18v.01", "M12 18v.01", "M16 18v.01", "M10 21.500v.01", "M14 21.500v.01"])}</g>`,
+  thunder: `${HIGH_CLOUD}<path class="bolt" d="M12.500 14.500l-2.500 4h4l-2.500 4"/>`,
   thermo: '<path d="M10 13.500V5a2 2 0 0 1 4 0v8.500a4.200 4.200 0 1 1-4 0z"/><path d="M12 9v8" stroke-width="2.600"/><circle cx="12" cy="17.300" r="1.300"/>',
 };
 function icon(name) {

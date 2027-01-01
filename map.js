@@ -552,7 +552,7 @@ async function createGlobe(container, onPick) {
         globe.add(dot);
         const label = document.createElement("button");
         label.type = "button";
-        label.textContent = `${c.name} ${c.count}`;
+        label.textContent = c.count ? `${c.name} ${c.count}` : c.name;
         label.onclick = () => onPick(c.code);
         labels.append(label);
         return { ...c, dot, label };
