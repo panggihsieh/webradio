@@ -349,6 +349,7 @@ function renderRadio() {
     navigator.mediaSession.metadata = new MediaMetadata({ title: song || s.name, artist: song ? s.name : `${s.group} · ${placeOf(s)}` });
     navigator.mediaSession.playbackState = active ? "playing" : "paused";
   }
+  if (typeof captions !== "undefined") syncCaptions();
 }
 function setStatus(next) {
   status = next;
@@ -532,6 +533,8 @@ async function connect() {
   disconnect();
   const id = session;
   const { url, hls: isHls } = currentStation();
+  // 字幕要讀取聲音，得用允許跨網站讀取的方式連線
+  audio.crossOrigin = captions.on && captions.ready && !captions.blocked.has(url) ? "anonymous" : null;
   setStatus("loading");
   timer = setTimeout(() => fail(id), CONNECT_TIMEOUT);
   audio.onplaying = () => {
@@ -578,6 +581,7 @@ async function connect() {
 }
 function fail(id) {
   if (id !== session) return;
+  if (audio.crossOrigin && !hls && status === "loading" && retries === 1) captions.blocked.add(currentStation().url); // 可能是這一台不准網頁讀取，改回一般連線
   disconnect();
   if (retries < MAX_RETRY) {
     retries++;
@@ -629,6 +633,7 @@ function renderVolume() {
   $("volKnob").style.setProperty("--v", `${state.volume}%`);
   $("volText").textContent = `${state.volume}%`;
   $("mute").setAttribute("aria-pressed", state.muted);
+  $("mute").title = state.muted ? "取消靜音" : "靜音";
 }
 function setVolume(value) {
   state.volume = Math.min(100, Math.max(0, value));
@@ -731,8 +736,8 @@ async function openGlobe() {
   }
 }
 // 點了電台：先跳出地球儀標出國家，同時開始連線；看完後地球儀慢慢縮小消失。
-// 全程約 10 秒：拉近 3.6、停留 4、縮回整顆地球 1.4、視窗縮小 1（連線慢時會等到開始播放才倒數）
-const PLACE_TIME = 4000;
+// 全程約 12 秒：拉近 6.2（慢慢放大，讓學生看清楚位置）、停留 3.4、縮回整顆地球 1.4、視窗縮小 1（連線慢時會等到開始播放才倒數）
+const PLACE_TIME = 3400;
 const GROW_TIME = 1000;
 // 知道城市就拉近到城市；不知道的只標國家
 function stationSpot(s, code) {
@@ -748,7 +753,7 @@ function stationSpot(s, code) {
   const [lat, lon, span] = COUNTRY_AT[code];
   return { name: country, at: [lat, lon], span, detailed: false };
 }
-const FLY_TIME = 3600;
+const FLY_TIME = 6200;
 const BACK_TIME = 1400;
 let placeView = null;
 let placeGlobe = null;
