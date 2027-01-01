@@ -6,8 +6,8 @@ const captions = {
   context: null,
   source: null,
   tap: null,
-  lines: [], // 已經講完的句子
-  partial: "", // 還在講的這一句
+  lines: [], // 已經講完的句子 { text, translated }
+  partial: { text: "", translated: "" }, // 還在講的這一句
   waiting: 0, // 送出去還沒辨識完的段數，每段 0.2 秒
   blocked: new Set(), // 不讓網頁讀取聲音的電台
 };
@@ -26,14 +26,71 @@ function captionNote(text, action) {
 }
 function renderCaptions() {
   $("captionText").replaceChildren(
-    ...captions.lines.map((text) => el("p", { textContent: text })),
-    ...(captions.partial ? [el("p", { className: "partial", textContent: captions.partial })] : []),
+    ...[...captions.lines, captions.partial]
+      .filter(({ text }) => text)
+      .map(({ text, translated }) => el("div", {}, el("p", { textContent: text }), translated && state.translate ? el("p", { className: "translated", textContent: translated }) : "")),
   );
   $("captionText").scrollTop = $("captionText").scrollHeight;
 }
 function clearCaptions() {
   captions.lines = [];
-  captions.partial = "";
+  captions.partial = { text: "", translated: "" };
+  renderCaptions();
+}
+
+/* 翻譯：用瀏覽器內建的翻譯模型，在這台裝置上執行。中文翻英文、英文翻中文 */
+const translators = {}; // { zh: Promise, en: Promise }，內容是翻譯器；不能用時是 null
+const LANGUAGES = { zh: "zh-Hant", en: "en" };
+const languageOf = (text) => (/[\u4e00-\u9fff]/.test(text) ? "zh" : "en");
+function makeTranslator(from) {
+  const pair = { sourceLanguage: LANGUAGES[from], targetLanguage: LANGUAGES[from === "zh" ? "en" : "zh"] };
+  const make = async () => {
+    // 有些瀏覽器有這個功能卻一直不回應
+    const able = await Promise.race([Translator.availability(pair), new Promise((resolve) => setTimeout(resolve, 4000, "unavailable"))]);
+    if (able === "unavailable") return null;
+    if (able !== "available") $("captionTranslate").textContent = "譯…"; // 第一次要下載語言資料
+    return Translator.create(pair);
+  };
+  translators[from] ??= make().catch((error) => {
+    // 第一次下載必須由使用者點按才能開始，留著「譯」按鈕讓人再按一次
+    if (error.name === "NotAllowedError") delete translators[from];
+    else console.warn("翻譯無法使用", error);
+    return null;
+  });
+  return translators[from];
+}
+async function prepareTranslation() {
+  $("captionTranslate").hidden = !("Translator" in self);
+  $("captionTranslate").setAttribute("aria-pressed", state.translate);
+  if (!state.translate || $("captionTranslate").hidden) return;
+  // 先準備這一台的語言；同一組語言資料下載好之後，另一個方向不必再點按
+  const english = !["TW", "CN"].includes(countryOf(currentStation())) && !/華語/.test(currentStation().name);
+  const order = english ? ["en", "zh"] : ["zh", "en"];
+  const ready = [await makeTranslator(order[0]), await makeTranslator(order[1])];
+  $("captionTranslate").textContent = "譯";
+  if (!ready[0] && !ready[1] && translators[order[0]]) $("captionTranslate").hidden = true;
+}
+let translating = false;
+// 一次翻一句；講到一半的句子只翻最新的內容
+async function translatePartial() {
+  if (translating) return;
+  translating = true;
+  let done = "";
+  while (captions.on && state.translate && captions.partial.text && captions.partial.text !== done) {
+    const { partial } = captions;
+    done = partial.text;
+    const translator = await translators[languageOf(done)];
+    const translated = await translator?.translate(done).catch(() => "");
+    if (captions.partial === partial || captions.partial.text.startsWith(done)) captions.partial.translated = translated || "";
+    renderCaptions();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  translating = false;
+}
+async function translateLine(line) {
+  const translator = state.translate && (await translators[languageOf(line.text)]);
+  if (!translator) return;
+  line.translated = await translator.translate(line.text).catch(() => line.translated);
   renderCaptions();
 }
 
@@ -64,7 +121,7 @@ async function openTap() {
     closeTap();
     captions.source = context.createMediaStreamSource(audio.captureStream());
     captions.source.connect(captions.tap);
-    captionNote(captions.lines.length || captions.partial ? "" : "聆聽中…");
+    captionNote(captions.lines.length || captions.partial.text ? "" : "聆聽中…");
   } catch (error) {
     console.error(error);
     captionNote("這一台的聲音無法產生字幕。");
@@ -124,8 +181,14 @@ function loadCaptions() {
       syncCaptions();
     } else if (data.type === "text" && captions.on && captions.source) {
       captionNote("");
-      captions.partial = data.final ? "" : data.text;
-      if (data.final && data.text) captions.lines = [...captions.lines, data.text].slice(-20);
+      const line = { text: data.text, translated: captions.partial.translated };
+      captions.partial = data.final ? { text: "", translated: "" } : line;
+      if (data.final && data.text) {
+        captions.lines = [...captions.lines, line].slice(-20);
+        translateLine(line);
+      } else {
+        translatePartial();
+      }
       renderCaptions();
     }
   };
@@ -137,6 +200,7 @@ async function openCaptions() {
   captionUrl = currentStation().url;
   $("captionPanel").hidden = false;
   clearCaptions();
+  prepareTranslation();
   captions.worker?.postMessage("reset"); // 不接續上次關掉時還沒講完的句子
   syncCaptions();
   if (!audio.captureStream || !window.AudioWorkletNode) {
@@ -158,6 +222,13 @@ function closeCaptions() {
   $("openCaptions").setAttribute("aria-pressed", "false");
 }
 $("openCaptions").onclick = () => (captions.on ? closeCaptions() : openCaptions());
+$("captionTranslate").onclick = () => {
+  // 正在等使用者點按才能下載時，這一下是開始下載，不是關掉
+  if (!state.translate || translators.zh || translators.en) state.translate = !state.translate;
+  save();
+  prepareTranslation();
+  renderCaptions();
+};
 $("captionClose").onclick = closeCaptions;
 $("captionStart").onclick = loadCaptions;
 syncCaptions();

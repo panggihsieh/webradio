@@ -50,6 +50,7 @@ const state = {
   alarmVolume: 70,
   chime: "0", // 整點報時：0 關、1 只在 7–22 時、2 全天
   keepAwake: true,
+  translate: true, // 字幕自動翻譯
   timerSound: "eagle",
   mood: null, // 今日心情 { date: "YYYY-MM-DD", id }
   timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready

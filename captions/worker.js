@@ -77,7 +77,7 @@ async function load() {
     enableEndpoint: 1,
     rule1MinTrailingSilence: 2.4,
     rule2MinTrailingSilence: 0.8,
-    rule3MinUtteranceLength: 15,
+    rule3MinUtteranceLength: 12,
   });
   if (!recognizer.handle) throw new Error("recognizer");
   // 模型已經讀進辨識器，原始檔案可以釋放
