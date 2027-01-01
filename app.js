@@ -55,7 +55,8 @@ const state = {
   translate: true, // 字幕自動翻譯
   timerSound: "eagle",
   jog: 30, // 超慢跑幾分鐘
-  jogVolume: 60,
+  jogVolume: 60, // 節拍平常的音量
+  jogRatio: 60, // 電台播放時，節拍降到平常的幾 %
   jogDay: null, // 今天超慢跑了多久 { date: "YYYY-MM-DD", ms }，隔天重新算
   sleep: 30, // 播放幾分鐘後自動停止；0 是一直播
   mood: null, // 今日心情 { date: "YYYY-MM-DD", id }
@@ -479,7 +480,7 @@ function setStatus(next) {
   status = next;
   renderRadio();
   renderSleep();
-  if (jogging) levelBeat();
+  window.levelBeat?.(); // 超慢跑載入後才有
   window.closePlaceSoon?.(); // place.js 載入後才有
 }
 
@@ -819,7 +820,7 @@ function renderVolume() {
   $("volText").textContent = `${state.volume}%`;
   $("mute").setAttribute("aria-pressed", state.muted);
   $("mute").title = state.muted ? "取消靜音" : "靜音";
-  if (jogging) levelBeat();
+  window.levelBeat?.(); // 超慢跑載入後才有
 }
 function setVolume(value) {
   state.volume = Math.min(100, Math.max(0, value));
@@ -1084,6 +1085,7 @@ const SOUNDS = [
   ["水聲", { waterfall: "瀑布", spring: "泉水", waves: "海浪" }],
   ["海洋", { whale: "鯨魚", dolphin: "海豚" }],
 ];
+const JOG_RATIOS = [20, 40, 60, 80, 100];
 const isSound = (name) => SOUNDS.some(([, list]) => Object.hasOwn(list, name));
 const soundRows = (make) => SOUNDS.map(([kind, list]) => el("div", { className: "sound-row", role: "group", ariaLabel: kind }, el("span", { textContent: kind }), ...Object.entries(list).map(([id, name]) => make(id, name))));
 let ringTimer = 0;

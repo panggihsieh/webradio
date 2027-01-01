@@ -22,13 +22,15 @@ function beatSound(ctx) {
   }
   return buffer;
 }
-const DUCK = 0.4; // 電台有聲音時，節拍縮小到幾成
 const radioHeard = () => status === "playing" && !state.muted && state.volume > 0;
-// 只調節拍自己的音量，不動電台；慢慢變化，聽起來才不突兀
+// 只調節拍自己的音量，不動電台；電台有聲音時自動降到平常音量的 jogRatio %。慢慢變化，聽起來才不突兀
 function levelBeat() {
-  const level = ringing && !silentRing ? 0 : (state.jogVolume / 100) ** 2 * (radioHeard() ? DUCK : 1); // 鬧鐘響時先讓它安靜
+  const volume = Math.round(radioHeard() ? (state.jogVolume * state.jogRatio) / 100 : state.jogVolume);
+  const level = ringing && !silentRing ? 0 : (volume / 100) ** 2; // 鬧鐘響時先讓它安靜
   beat?.gain.gain.setTargetAtTime(level, beat.ctx.currentTime, 0.12);
-  $("jogDuck").hidden = !(jogging && radioHeard());
+  $("jogVolume").value = state.jogVolume;
+  $("jogVolumeText").textContent = `${state.jogVolume}%${radioHeard() ? `，電台播放中降為 ${volume}%` : ""}`;
+  for (const button of $("jogRatios").children) button.setAttribute("aria-pressed", button.value === String(state.jogRatio));
 }
 function startBeat() {
   if (!beat) {
@@ -262,15 +264,31 @@ $("jogTimes").append(
 );
 $("jogGo").onclick = () => setJogging(!jogging);
 $("jogReset").onclick = resetJog;
-$("jogVolume").oninput = (e) => {
-  state.jogVolume = Number(e.target.value);
-  $("jogVolumeText").textContent = `${state.jogVolume}%`;
+function setJogVolume(value) {
+  state.jogVolume = Math.min(100, Math.max(0, value));
   levelBeat();
   save();
-};
+}
+$("jogVolume").oninput = (e) => setJogVolume(Number(e.target.value));
+$("jogQuieter").onclick = () => setJogVolume(state.jogVolume - 5);
+$("jogLouder").onclick = () => setJogVolume(state.jogVolume + 5);
+$("jogRatios").append(
+  ...JOG_RATIOS.map((ratio) =>
+    el("button", {
+      type: "button",
+      className: "box",
+      value: ratio,
+      textContent: `${ratio}%`,
+      onclick: () => {
+        state.jogRatio = ratio;
+        levelBeat();
+        save();
+      },
+    }),
+  ),
+);
 function openJog() {
-  $("jogVolume").value = state.jogVolume;
-  $("jogVolumeText").textContent = `${state.jogVolume}%`;
+  levelBeat();
   renderJog();
   $("jogDialog").showModal();
   if (jogging) requestAnimationFrame(animateKid);

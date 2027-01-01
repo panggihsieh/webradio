@@ -103,8 +103,14 @@ span.runner > svg { display: block; width: 672px; height: 56px; will-change: tra
 .timer-add.jog-times { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .jog-times [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .jog-times :disabled { opacity: .35; cursor: default; }
-.jog-volume { display: grid; gap: 4px; margin-bottom: 12px; }
-#jogVolume { padding: 0; border: 0; accent-color: var(--accent); }
+.jog-volume { display: grid; gap: 8px; margin-bottom: 12px; }
+.jog-volume > div { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 10px; }
+.jog-volume .box { min-height: 46px; padding: 0; }
+#jogQuieter, #jogLouder { font-size: 24px; }
+#jogVolume { width: 100%; padding: 0; border: 0; accent-color: var(--accent); }
+.jog-volume #jogRatios { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+#jogRatios .box { font-size: clamp(14px, 4.4vw, 18px); }
+#jogRatios [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .alarm-forms > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border: 1.5px solid var(--accent); border-radius: 12px; }
 .alarm-forms input, .alarm-forms select { min-width: 0; padding: 8px; }
 .alarm-forms > div > :nth-child(3) { grid-column: 1; }
