@@ -8,34 +8,34 @@
 <meta name="theme-color" content="#ffffff">
 <!-- 有些電台會轉址到 http，自動改走 https，字幕才讀得到 -->
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
-<link rel="icon" href="icon-32.png?v=0.27.4" type="image/png" sizes="32x32">
-<link rel="icon" href="icon-192.png?v=0.27.4" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.27.4">
-<link rel="manifest" href="manifest.webmanifest?v=0.27.4">
-<link rel="stylesheet" href="style.css?v=0.27.4">
+<link rel="icon" href="icon-32.png?v=0.28.0" type="image/png" sizes="32x32">
+<link rel="icon" href="icon-192.png?v=0.28.0" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.28.0">
+<link rel="manifest" href="manifest.webmanifest?v=0.28.0">
+<link rel="stylesheet" href="style.css?v=0.28.0">
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <script>
   // 先套用選過的配色，程式下載完之前才不會閃一下白底
   try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("webradio-dashboard")).theme || "mono"; } catch {}
 </script>
 <!-- 只放首頁要用的，defer 讓它們同時下載；地圖和字幕的程式由 app.js 需要時才載入 -->
-<script defer src="data/towns.js?v=0.27.4"></script>
-<script defer src="data/stations.js?v=0.27.4"></script>
-<script defer src="data/countries.js?v=0.27.4"></script>
-<script defer src="solar.js?v=0.27.4"></script>
-<script defer src="app.js?v=0.27.4"></script>
+<script defer src="data/towns.js?v=0.28.0"></script>
+<script defer src="data/stations.js?v=0.28.0"></script>
+<script defer src="data/countries.js?v=0.28.0"></script>
+<script defer src="solar.js?v=0.28.0"></script>
+<script defer src="app.js?v=0.28.0"></script>
 </head>
 <body>
 <main class="board">
   <header class="top">
-    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.27.4" alt=""></button>
+    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.28.0" alt=""></button>
     <button id="openTheme" class="theme-button" type="button" aria-label="版面配色" title="版面配色"></button>
     <h1 class="title">
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.27.4 網路收音機</p>
+      <p>v0.28.0 網路收音機</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -216,12 +216,13 @@
 <dialog id="moodDialog" aria-labelledby="moodTitle">
   <div class="dlg-head"><h2 id="moodTitle">今日心情</h2><button class="box" type="button" data-close>關閉</button></div>
   <div id="moods" class="themes moods"></div>
-  <p class="note">每天重新選一次。再點一下選到的心情可以取消。</p>
+  <p class="note"><span id="moodAuto"></span>點任何一個就能改成自己的心情，只記到今天。</p>
+  <button id="moodReset" class="box" type="button" hidden>改回自動</button>
 </dialog>
 
 <dialog id="qrDialog" aria-labelledby="qrTitle">
   <div class="dlg-head"><h2 id="qrTitle">用手機掃描開啟</h2><button class="box" type="button" data-close>關閉</button></div>
-  <img src="qr.svg?v=0.27.4" alt="網路收音機網址的 QR Code">
+  <img src="qr.svg?v=0.28.0" alt="網路收音機網址的 QR Code">
   <p><a href="https://panggihsieh.github.io/webradio/">panggihsieh.github.io/webradio</a></p>
 </dialog>
 

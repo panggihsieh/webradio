@@ -172,32 +172,84 @@ function tick(force) {
 
 /* ---------- 今日心情 ---------- */
 
-const EYES = '<path d="M9 9.500v.9M15 9.500v.9"/>';
-const CLOSED_EYES = '<path d="M7.600 10.300q1.400-1.500 2.800 0M13.600 10.300q1.400-1.500 2.800 0"/>';
+// 黑白細線的臉，選的是網路上最常用的幾種表情；眼睛多半閉著，線條較柔和
+const SMILING = '<path d="M7.300 10.400q1.450-1.900 2.900 0M13.800 10.400q1.450-1.900 2.900 0"/>';
+const RESTING = '<path d="M7.300 9.900q1.450 1.300 2.900 0M13.800 9.900q1.450 1.300 2.900 0"/>';
+const BLACK = 'fill="currentColor" stroke-width=".5"';
 // [代號, 名稱, 臉的線條]
 const MOODS = [
-  ["happy", "開心", `${EYES}<path d="M8 14q4 4 8 0"/>`],
-  ["laugh", "大笑", `${CLOSED_EYES}<path d="M7.500 13.500h9q-.6 4.500-4.500 4.500t-4.500-4.500z"/>`],
-  ["love", "幸福", '<path fill="currentColor" stroke-width=".6" d="M8.700 11.700L6.900 9.900a1.150 1.150 0 0 1 1.800-1.400 1.150 1.150 0 0 1 1.800 1.400zM15.300 11.700l-1.800-1.800a1.150 1.150 0 0 1 1.800-1.400 1.150 1.150 0 0 1 1.800 1.400z"/><path d="M8 14.300q4 4 8 0"/>'],
-  ["calm", "平靜", `${EYES}<path d="M8.500 15h7"/>`],
-  ["tired", "疲累", '<path d="M7.500 10h3M13.500 10h3"/><path d="M9.500 16q2.500-2 5 0"/>'],
-  ["sad", "難過", `${EYES}<path d="M8.500 16.500q3.500-3.500 7 0"/><path fill="currentColor" stroke-width=".6" d="M16.800 11.800q1.500 2 0 2.700-1.500-.7 0-2.700z"/>`],
-  ["angry", "生氣", '<path d="M7.300 8.300l3 1.500M16.700 8.300l-3 1.500M9.300 11v.5M14.700 11v.5M8.500 16.500q3.500-3 7 0"/>'],
-  ["sick", "不舒服", '<path d="M7.700 9l2.300 1.200-2.300 1.200M16.300 9L14 10.200l2.300 1.200M8 15.800q1.300-1.600 2.700 0t2.700 0 2.600 0"/>'],
+  ["happy", "開心", `${SMILING}<path d="M8.400 14.300q3.600 3.200 7.200 0"/>`],
+  ["laugh", "笑到哭", `${SMILING}<path d="M8 13.600q4 1 8 0-.6 4-4 4t-4-4z"/><path ${BLACK} d="M6 11.300q-2.300 1.700-1 3.200 1.700.3 1-3.200zM18 11.300q2.300 1.700 1 3.200-1.700.3-1-3.200z"/>`],
+  ["love", "幸福", `${RESTING}<path d="M9.300 14.300q2.700 2.300 5.400 0"/><path ${BLACK} d="M5.500 14.900c-1.100-.8-1.500-1.400-1.500-1.900a.8.8 0 0 1 1.500-.3.800.8 0 0 1 1.500.3c0 .5-.4 1.100-1.500 1.900zM18.500 14.900c-1.100-.8-1.500-1.400-1.500-1.900a.8.8 0 0 1 1.500-.3.800.8 0 0 1 1.500.3c0 .5-.4 1.100-1.500 1.900z"/>`],
+  ["cool", "酷", `<path ${BLACK} d="M6.300 9h4.900l-.3 1.600a2.100 2.100 0 0 1-4.200 0zM12.800 9h4.900l-.4 1.600a2.100 2.100 0 0 1-4.200 0z"/><path d="M4.300 9h15.400M9.500 15.700q3 1.200 5-1"/>`],
+  ["calm", "平靜", `${RESTING}<path d="M10 15.200q2 .8 4 0"/>`],
+  ["think", "思考", '<path d="M7.300 7.900q1.300-1 2.700-.5M14.200 6.800q1.500-.6 2.700.5M9 9.900v.8M15.300 9.900v.8M10.500 14.600q2-.9 4 0"/><path d="M7.300 20.300v-3.100q0-1.100 1-1.100t1 1.100l3.300-.2q1 .1 1 .9t-1 .9l-1.200.1"/>'],
+  ["plead", "拜託", `<path ${BLACK} fill-rule="evenodd" d="M8.700 8.700a2 2.200 0 1 1 0 4.400 2 2.200 0 0 1 0-4.400zm-.5 1a.7.7 0 1 0 0 1.400.7.7 0 0 0 0-1.400zM15.300 8.700a2 2.200 0 1 1 0 4.400 2 2.200 0 0 1 0-4.400zm-.5 1a.7.7 0 1 0 0 1.400.7.7 0 0 0 0-1.400z"/><path d="M6.700 7.300q1.200-.2 2.100-1.100M17.300 7.300q-1.200-.2-2.100-1.100M10.700 16.300q1.300-.9 2.600 0"/>`],
+  ["tired", "想睡", `${RESTING}<path d="M17.300 1.700h4l-4 4.300h4"/><ellipse cx="12" cy="15.600" rx="1.300" ry="1.500"/>`, true],
+  ["sad", "大哭", `${RESTING}<path d="M7.700 12.600v4.700M16.300 12.600v4.700"/><path d="M9.700 17.200q0-2.700 2.300-2.700t2.300 2.700q-2.300-.9-4.600 0z"/>`],
+  ["angry", "生氣", '<path d="M7.200 8.500l3 1.600M16.800 8.500l-3 1.600M9.200 11.600v.5M14.800 11.600v.5M9.300 16.300q2.700-2.100 5.400 0"/>'],
+  ["shock", "嚇到", '<circle cx="8.800" cy="10" r="1.500"/><circle cx="15.200" cy="10" r="1.500"/><path d="M7.200 6.800q1.300-.9 2.600-.4M16.800 6.800q-1.300-.9-2.600-.4"/><ellipse cx="12" cy="16" rx="1.700" ry="2.200"/>'],
+  ["sick", "不舒服", '<path d="M7.700 9.100l2.200 1.200-2.200 1.200M16.300 9.100l-2.200 1.200 2.200 1.200M8.600 15.700q1.130-1.400 2.270 0t2.270 0 2.270 0"/>'],
 ];
-const moodFace = (lines) => svg(stroke(`<circle cx="12" cy="12" r="9.500"/>${lines}`));
-function renderMood() {
-  const id = state.mood?.date === dateKey(new Date()) ? state.mood.id : null;
-  const [, name, lines] = MOODS.find((m) => m[0] === id) || MOODS[0];
-  $("openMood").replaceChildren(moodFace(lines));
-  $("openMood").classList.toggle("unset", !id);
-  $("openMood").title = id ? `今日心情：${name}` : "選擇今日心情";
-  $("openMood").setAttribute("aria-label", $("openMood").title);
-  for (const button of $("moods").children) button.setAttribute("aria-pressed", button.dataset.id === id);
+// 圓框留一個缺口，像用毛筆畫的圓；想睡的缺口較大，留給 Z
+const moodFace = (lines, gap) => {
+  const face = svg(stroke(`<path d="${gap ? "M14.300 2.800A9.500 9.500 0 1 0 21 9.100" : "M14.800 2.900A9.500 9.500 0 1 0 19.300 5.900"}"/>${lines}`));
+  face.classList.add("face");
+  return face;
+};
+// 沒有自己選的時候，依今天的天氣和節氣所在的季節選：[春, 夏, 秋, 冬]
+const AUTO_MOODS = {
+  sun: ["happy", "cool", "happy", "love"],
+  partly: ["love", "happy", "happy", "happy"],
+  cloud: ["calm", "calm", "think", "calm"],
+  overcast: ["calm", "calm", "think", "tired"],
+  fog: ["think", "think", "think", "tired"],
+  drizzle: ["calm", "calm", "think", "tired"],
+  lightrain: ["calm", "calm", "think", "tired"],
+  rain: ["plead", "plead", "plead", "plead"],
+  heavyrain: ["sad", "sad", "sad", "sad"],
+  sleet: ["sick", "sick", "sick", "sick"],
+  snow: ["shock", "shock", "shock", "shock"],
+  thunder: ["angry", "angry", "angry", "angry"],
+  hail: ["shock", "shock", "shock", "shock"],
+};
+const TERM_DAY_MOODS = { 立春: "laugh", 冬至: "love" }; // 交節氣當天優先：立春迎新、冬至吃湯圓
+let todayWeather = null; // 今天的 WMO 天氣代碼
+function autoMood() {
+  const now = new Date();
+  const term = termOf(now);
+  const firstDay = termOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) !== term;
+  if (firstDay && TERM_DAY_MOODS[TERMS[term]]) return { id: TERM_DAY_MOODS[TERMS[term]], why: `今天${TERMS[term]}` };
+  if (todayWeather === null) return null;
+  const [, text, name] = describe(todayWeather);
+  return { id: AUTO_MOODS[name][Math.floor(((term + 3) % 24) / 6)], why: `今天${text}、節氣${TERMS[term]}` };
 }
+function renderMood() {
+  const mine = state.mood?.date === dateKey(new Date()) ? state.mood.id : null;
+  const auto = autoMood();
+  const id = mine || auto?.id;
+  const [, name, lines, gap] = MOODS.find((m) => m[0] === id) || MOODS[0];
+  $("openMood").replaceChildren(moodFace(lines, gap));
+  $("openMood").classList.toggle("unset", !id);
+  $("openMood").title = mine ? `今日心情：${name}` : auto ? `今日心情：${name}（依${auto.why}自動選，點一下可以改）` : "選擇今日心情";
+  $("openMood").setAttribute("aria-label", $("openMood").title);
+  for (const button of $("moods").children) {
+    button.setAttribute("aria-pressed", button.dataset.id === mine);
+    button.classList.toggle("auto", !mine && button.dataset.id === id);
+  }
+  const autoName = auto && MOODS.find((m) => m[0] === auto.id)[1];
+  $("moodAuto").textContent = auto ? `${auto.why}，自動選「${autoName}」。` : "還沒有天氣資料，先自己選一個。";
+  $("moodReset").hidden = !mine;
+}
+$("moodReset").onclick = () => {
+  state.mood = null;
+  save();
+  renderMood();
+  $("moodDialog").close();
+};
 $("moods").append(
-  ...MOODS.map(([id, name, lines]) => {
-    const button = el("button", { type: "button" }, el("span", {}, moodFace(lines)), name);
+  ...MOODS.map(([id, name, lines, gap]) => {
+    const button = el("button", { type: "button" }, el("span", {}, moodFace(lines, gap)), name);
     button.dataset.id = id;
     button.onclick = () => {
       const chosen = button.getAttribute("aria-pressed") === "true";
@@ -1085,6 +1137,8 @@ function forecastMessage(text, retry) {
 }
 function renderForecast({ daily }) {
   const today = dateKey(new Date());
+  todayWeather = daily.weather_code[daily.time.indexOf(today)] ?? null;
+  renderMood();
   const cards = daily.time.map((time, i) => {
     const [y, m, d] = time.split("-").map(Number);
     const week = `週${WEEK[new Date(y, m - 1, d).getDay()]}`;

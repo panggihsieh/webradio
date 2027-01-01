@@ -640,6 +640,8 @@ dialog input, dialog select {
 }
 .themes svg { width: 44px; height: 44px; }
 .themes [aria-pressed="true"] { outline: 3px solid var(--accent); font-weight: 700; }
+.themes .auto { outline: 2px dashed var(--accent); font-weight: 700; }
+.face g { stroke-width: 1.15; }
 
 /* 選鄉鎮 */
 #mapDialog { width: min(760px, calc(100vw - 24px)); }
