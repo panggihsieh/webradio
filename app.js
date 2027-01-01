@@ -1770,6 +1770,7 @@ $("themes").append(
     return button;
   }),
 );
+$("openQr").onclick = () => $("qrDialog").showModal();
 $("openTheme").onclick = () => $("themeDialog").showModal();
 $("setHours").value = state.hours;
 $("setHours").onchange = (e) => {

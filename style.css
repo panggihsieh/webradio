@@ -200,9 +200,13 @@ svg { fill: currentColor; display: block; }
 }
 .title button, .title input { height: calc(56 * var(--u)); padding: 0 calc(8 * var(--u)); border-radius: calc(6 * var(--u)); white-space: nowrap; }
 .title input { width: calc(560 * var(--u)); text-align: center; color: var(--ink); background: var(--bg); border: max(1px, calc(1.5 * var(--u))) solid var(--ink); }
+.qr-button { position: absolute; left: 0; top: calc(11 * var(--u)); width: calc(56 * var(--u)); height: calc(56 * var(--u)); }
+.qr-button img { display: block; width: 100%; height: 100%; border-radius: calc(4 * var(--u)); }
+.qr-button:hover img { outline: max(2px, calc(2 * var(--u))) solid currentColor; }
+[data-theme="night"] .qr-button img { opacity: .4; }
 .theme-button {
   position: absolute;
-  left: 0;
+  left: calc(62 * var(--u));
   top: calc(11 * var(--u));
   display: grid;
   place-items: center;
@@ -447,7 +451,7 @@ svg { fill: currentColor; display: block; }
 }
 @media (max-aspect-ratio: 74/100), (min-aspect-ratio: 5/4) and (min-width: 480px) {
   .top { height: calc(79 * var(--u) + 0.05 * var(--x)); }
-  .theme-button { top: calc(11 * var(--u) + 0.02 * var(--x)); }
+  .theme-button, .qr-button { top: calc(11 * var(--u) + 0.02 * var(--x)); }
   .version { top: calc(10 * var(--u) + 0.02 * var(--x)); }
   .now { height: calc(198 * var(--u) + 0.14 * var(--x)); }
   .clock { top: calc(16 * var(--u) + 0.02 * var(--x)); }
@@ -606,6 +610,11 @@ dialog input, dialog select {
 #ringText { font-size: 32px; font-weight: 700; overflow-wrap: anywhere; }
 #ringText:empty { display: none; }
 .ring .box { min-height: 64px; padding: 0 36px; font-size: 24px; }
+
+/* 網址 QR Code：視窗放得下多大就多大，投影時後排也掃得到 */
+#qrDialog { width: min(760px, calc(100vw - 24px), calc(100dvh - 160px)); text-align: center; }
+#qrDialog img { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; }
+#qrDialog p { margin-top: 12px; font-size: clamp(15px, 4.4vw, 24px); font-weight: 700; overflow-wrap: anywhere; }
 
 /* 版面配色：每個主題一個圖示，底色就是那個主題的顏色 */
 #themeDialog { width: min(420px, calc(100vw - 24px)); }
