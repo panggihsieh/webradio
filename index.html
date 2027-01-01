@@ -8,34 +8,34 @@
 <meta name="theme-color" content="#ffffff">
 <!-- 有些電台會轉址到 http，自動改走 https，字幕才讀得到 -->
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
-<link rel="icon" href="icon-32.png?v=0.29.0" type="image/png" sizes="32x32">
-<link rel="icon" href="icon-192.png?v=0.29.0" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.29.0">
-<link rel="manifest" href="manifest.webmanifest?v=0.29.0">
-<link rel="stylesheet" href="style.css?v=0.29.0">
+<link rel="icon" href="icon-32.png?v=0.30.0" type="image/png" sizes="32x32">
+<link rel="icon" href="icon-192.png?v=0.30.0" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.30.0">
+<link rel="manifest" href="manifest.webmanifest?v=0.30.0">
+<link rel="stylesheet" href="style.css?v=0.30.0">
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <script>
   // 先套用選過的配色，程式下載完之前才不會閃一下白底
   try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("webradio-dashboard")).theme || "mono"; } catch {}
 </script>
 <!-- 只放首頁要用的，defer 讓它們同時下載；地圖和字幕的程式由 app.js 需要時才載入 -->
-<script defer src="data/towns.js?v=0.29.0"></script>
-<script defer src="data/stations.js?v=0.29.0"></script>
-<script defer src="data/countries.js?v=0.29.0"></script>
-<script defer src="solar.js?v=0.29.0"></script>
-<script defer src="app.js?v=0.29.0"></script>
+<script defer src="data/towns.js?v=0.30.0"></script>
+<script defer src="data/stations.js?v=0.30.0"></script>
+<script defer src="data/countries.js?v=0.30.0"></script>
+<script defer src="solar.js?v=0.30.0"></script>
+<script defer src="app.js?v=0.30.0"></script>
 </head>
 <body>
 <main class="board">
   <header class="top">
-    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.29.0" alt=""></button>
+    <button id="openQr" class="qr-button" type="button" aria-label="放大網址 QR Code" title="點一下放大 QR Code"><img src="qr.svg?v=0.30.0" alt=""></button>
     <button id="openTheme" class="theme-button" type="button" aria-label="版面配色" title="版面配色"></button>
     <h1 class="title">
       <button id="title" type="button" title="點一下修改標題"></button>
       <input id="titleInput" type="text" maxlength="14" aria-label="標題" autocomplete="off" hidden>
     </h1>
     <div class="version">
-      <p>v0.29.0 網路收音機</p>
+      <p>v0.30.0 設定匯出匯入</p>
       <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener"><img src="cc-by-nc-sa.png" width="120" height="42" alt="創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際"></a>
     </div>
   </header>
@@ -152,6 +152,7 @@
 
 <dialog id="stationsDialog" aria-labelledby="stationsTitle">
   <div class="dlg-head"><h2 id="stationsTitle">選台</h2><button class="box" type="button" data-close>關閉</button></div>
+  <p id="importedNote" class="imported" role="status" hidden></p>
   <input id="stationSearch" type="search" placeholder="搜尋電台名稱或地區" aria-label="搜尋電台">
   <button id="backToGroups" class="box" type="button" hidden>‹ 全部分類</button>
   <div id="globeBox" hidden>
@@ -167,6 +168,24 @@
       <p id="stationError" class="error" role="alert"></p>
       <button class="box solid" type="submit">新增並播放</button>
     </form>
+  </details>
+  <details id="backup">
+    <summary>⇄ 匯出／匯入這台的設定</summary>
+    <p class="note">換手機或電腦時，把選台（常用、自己加的電台）、行事曆、氣象預測的地點、鬧鐘和配色一起搬過去。內容有行程和「我的家」的位置，請只傳給自己。</p>
+    <h3>匯出</h3>
+    <div class="pair">
+      <button id="backupCopy" class="box" type="button">複製到剪貼簿</button>
+      <button id="backupSave" class="box" type="button">下載 JSON 檔</button>
+    </div>
+    <h3>匯入</h3>
+    <div class="pair">
+      <button id="backupPaste" class="box" type="button">從剪貼簿貼上</button>
+      <button id="backupOpen" class="box" type="button">選擇 JSON 檔</button>
+    </div>
+    <input id="backupFile" type="file" accept=".json,application/json" hidden>
+    <textarea id="backupText" rows="3" placeholder="也可以把設定內容貼在這裡，再按「匯入」" aria-label="設定內容" spellcheck="false" autocapitalize="off"></textarea>
+    <button id="backupImport" class="box solid" type="button">匯入</button>
+    <p id="backupNote" role="status"></p>
   </details>
 </dialog>
 
@@ -223,7 +242,7 @@
 
 <dialog id="qrDialog" aria-labelledby="qrTitle">
   <div class="dlg-head"><h2 id="qrTitle">用手機掃描開啟</h2><button class="box" type="button" data-close>關閉</button></div>
-  <img src="qr.svg?v=0.29.0" alt="網路收音機網址的 QR Code">
+  <img src="qr.svg?v=0.30.0" alt="網路收音機網址的 QR Code">
   <p><a href="https://panggihsieh.github.io/webradio/">panggihsieh.github.io/webradio</a></p>
 </dialog>
 

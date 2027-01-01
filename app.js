@@ -1011,7 +1011,7 @@ function renderStations() {
   $("globeBox").hidden = !onGlobe;
   if (onGlobe) renderCountries();
   $("backToGroups").hidden = !openGroup || Boolean(query);
-  $("addStation").hidden = Boolean(openGroup || query);
+  $("addStation").hidden = $("backup").hidden = Boolean(openGroup || query);
   $("stationsTitle").textContent = query ? "搜尋結果" : openGroup || "選台";
 
   if (!openGroup && !query) {
@@ -1917,6 +1917,146 @@ for (const dialog of document.querySelectorAll("dialog")) {
   dialog.addEventListener("click", (e) => e.target === dialog && e.offsetY < 0 && dialog.close());
 }
 
+/* ---------- 匯出和匯入這台的設定 ---------- */
+
+// 天氣暫存和進行中的倒數只屬於這台，不搬
+const { forecast: _forecast, timer: _timer, ...PORTABLE } = state;
+function backupText() {
+  const settings = Object.fromEntries(Object.keys(PORTABLE).map((key) => [key, state[key]]));
+  return JSON.stringify({ app: "webradio", version: APP_VERSION.slice(3), exported: new Date().toISOString(), settings }, null, 2);
+}
+// 匯入的內容可能被改過或不完整，每一項都檢查過才用，不合的略過，這台維持原來的值
+const isText = (v, max = 300) => typeof v === "string" && v.length <= max;
+const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+const isPercent = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
+const isFlag = (v) => typeof v === "boolean";
+const isSound = (v) => ["eagle", "frogs"].includes(v);
+const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const isStream = (v) => {
+  try {
+    return isText(v, 2000) && /^https?:$/.test(new URL(v).protocol);
+  } catch {
+    return false;
+  }
+};
+const isStation = (s) =>
+  isObject(s) && isStream(s.url) && [s.name, s.area, s.group].every((v) => isText(v)) && (s.cc === undefined || /^[A-Z]{2}$/.test(s.cc)) && (s.city === undefined || isText(s.city));
+const isTown = (county, town) => isText(county) && Object.hasOwn(TOWNS, county) && TOWNS[county].some(([name]) => name === town);
+const isPoint = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+const keep = (test) => (list) => (Array.isArray(list) ? list.filter(test) : undefined);
+const keepEntries = (test) => (map) => (isObject(map) ? Object.fromEntries(Object.entries(map).filter(test)) : undefined);
+const only = (test) => (v) => (test(v) ? v : undefined);
+const IMPORTS = {
+  title: only((v) => isText(v, 14) && v.trim()),
+  hours: only((v) => ["12", "24"].includes(v)),
+  theme: only((v) => THEMES.some(([id]) => id === v)),
+  spot: only((v) => v === null || (Array.isArray(v) && isText(v[0]) && isPoint(v[1], v[2]))),
+  placeDefault: only(Number.isInteger),
+  home: only((v) => v === null || (isObject(v) && isTown(v.county, v.town) && isText(v.spot) && Array.isArray(v.at) && isPoint(...v.at))),
+  volume: only(isPercent),
+  muted: only(isFlag),
+  station: only((v) => v === null || isStream(v)),
+  current: only((v) => v === null || isStation(v)),
+  custom: keep((s) => isObject(s) && isText(s.name) && isStream(s.url)),
+  stars: keepEntries(([url, s]) => isStation(s) && s.url === url),
+  plays: keepEntries(([url, count]) => isStream(url) && Number.isInteger(count) && count > 0),
+  events: keep((e) => isObject(e) && isText(e.id) && isDate(e.date) && (e.time === "" || isTime(e.time)) && isText(e.text, 1000)),
+  alarms: keep((a) => isObject(a) && isTime(a.time) && isFlag(a.on) && isText(a.text ?? "", 1000) && ["eagle", "frogs", "voice", "silent", undefined].includes(a.sound)),
+  alarmVolume: only(isPercent),
+  chime: only((v) => ["0", "1", "2"].includes(v)),
+  keepAwake: only(isFlag),
+  translate: only(isFlag),
+  timerSound: only(isSound),
+  sleep: only((v) => v === 0 || SLEEP_TIMES.includes(v)),
+  mood: only((v) => v === null || (isObject(v) && isDate(v.date) && MOODS.some(([id]) => id === v.id))),
+};
+function readBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text.trim());
+  } catch {
+    throw new Error("內容不完整或不是設定檔，請重新複製一次。");
+  }
+  if (data?.app !== "webradio" || !isObject(data.settings)) throw new Error("這不是網路收音機匯出的設定。");
+  const settings = {};
+  for (const [key, check] of Object.entries(IMPORTS)) {
+    const value = key in data.settings ? check(data.settings[key]) : undefined;
+    if (value !== undefined) settings[key] = value;
+  }
+  // 縣市和鄉鎮要一起換，地點也跟著
+  if (isTown(data.settings.county, data.settings.town)) Object.assign(settings, { county: data.settings.county, town: data.settings.town });
+  else delete settings.spot;
+  return settings;
+}
+const backupNote = (text, error) => {
+  $("backupNote").textContent = text;
+  $("backupNote").classList.toggle("error", Boolean(error));
+};
+const IMPORTED_KEY = "webradio-imported";
+function importBackup(text) {
+  let settings;
+  try {
+    if (!text.trim()) throw new Error("還沒有內容。請先貼上，或選擇 JSON 檔。");
+    settings = readBackup(text);
+  } catch (error) {
+    return backupNote(error.message, true);
+  }
+  const count = (key) => Object.keys(settings[key] || {}).length;
+  const place = settings.county ? `、氣象地點 ${settings.county}${settings.town}${settings.spot?.[0] || ""}` : "";
+  const summary = `常用電台 ${count("stars")} 台、自己加的電台 ${count("custom")} 台、行事曆 ${count("events")} 件、鬧鐘 ${count("alarms")} 個${place}`;
+  if (!confirm(`要匯入嗎？\n${summary}，以及配色等其他設定。\n\n這台原來的設定會被取代，無法復原。`)) return backupNote("沒有匯入，這台的設定不變。");
+  Object.assign(state, settings);
+  save();
+  try {
+    sessionStorage.setItem(IMPORTED_KEY, `匯入完成：${summary}。`);
+  } catch {
+    // 不能暫存時只是少一句完成訊息
+  }
+  location.reload(); // 重新整理，全部畫面才會套用新設定
+}
+$("backupCopy").onclick = async () => {
+  const text = backupText();
+  try {
+    await navigator.clipboard.writeText(text);
+    backupNote("已複製。到另一台打開這個網站的「選台」，在這裡按「從剪貼簿貼上」。");
+  } catch {
+    $("backupText").value = text;
+    $("backupText").select();
+    backupNote("瀏覽器不讓網頁直接複製。內容已放在上面的框並選取，請自己複製。", true);
+  }
+};
+$("backupSave").onclick = () => {
+  const url = URL.createObjectURL(new Blob([backupText()], { type: "application/json" }));
+  const link = el("a", { href: url, download: `webradio-settings-${dateKey(new Date())}.json` });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  backupNote("已開始下載。把檔案傳到另一台，再按「選擇 JSON 檔」。");
+};
+$("backupPaste").onclick = async () => {
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    $("backupText").focus();
+    return backupNote("瀏覽器不讓網頁讀取剪貼簿。請在上面的框長按（電腦按 Ctrl+V）貼上，再按「匯入」。", true);
+  }
+  $("backupText").value = text;
+  importBackup(text);
+};
+$("backupOpen").onclick = () => $("backupFile").click();
+$("backupFile").onchange = async (e) => {
+  const [file] = e.target.files;
+  if (!file) return;
+  const text = file.size > 5e6 ? "" : await file.text().catch(() => "");
+  e.target.value = ""; // 同一個檔案可以再選一次
+  if (!text) return backupNote("讀不到這個檔案，請確認是匯出的 JSON 檔。", true);
+  importBackup(text);
+};
+$("backupImport").onclick = () => importBackup($("backupText").value);
+
 /* ---------- 啟動 ---------- */
 
 applyTheme();
@@ -1928,6 +2068,18 @@ renderAlarmButton();
 renderTimer();
 updateWakeLock();
 tick(true);
+try {
+  const imported = sessionStorage.getItem(IMPORTED_KEY);
+  if (imported) {
+    sessionStorage.removeItem(IMPORTED_KEY);
+    $("openStations").click();
+    $("importedNote").textContent = imported;
+    $("importedNote").hidden = false;
+    $("stationsDialog").addEventListener("close", () => ($("importedNote").hidden = true), { once: true });
+  }
+} catch {
+  // 不能暫存時只是少一句完成訊息
+}
 // 首頁顯示完才載入字幕按鈕的程式
 addEventListener("load", () => setTimeout(() => typeof captions === "undefined" && loadScript("captions.js").catch(() => {}), 300));
 setInterval(() => tick(), 1000);
