@@ -52,6 +52,8 @@ const state = {
   keepAwake: true,
   translate: true, // 字幕自動翻譯
   timerSound: "eagle",
+  jog: 30, // 超慢跑幾分鐘
+  jogVolume: 60,
   sleep: 30, // 播放幾分鐘後自動停止；0 是一直播
   mood: null, // 今日心情 { date: "YYYY-MM-DD", id }
   timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready
@@ -146,6 +148,7 @@ function tick(force) {
   const now = new Date();
   checkAlarms(now);
   checkTimer();
+  if (jogging) checkJog();
   checkSleep();
   const minute = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const day = dateKey(now);
@@ -445,6 +448,7 @@ function setStatus(next) {
   status = next;
   renderRadio();
   renderSleep();
+  if (jogging) levelBeat();
   closePlaceSoon();
 }
 
@@ -748,6 +752,7 @@ function renderVolume() {
   $("volText").textContent = `${state.volume}%`;
   $("mute").setAttribute("aria-pressed", state.muted);
   $("mute").title = state.muted ? "取消靜音" : "靜音";
+  if (jogging) levelBeat();
 }
 function setVolume(value) {
   state.volume = Math.min(100, Math.max(0, value));
@@ -1494,7 +1499,8 @@ let checkedMinute = 0;
 let wakeLock = null;
 
 const alarmsWanted = () => state.chime !== "0" || state.alarms.some((a) => a.on);
-const bellWanted = () => alarmsWanted() || Boolean(state.timer?.end);
+let jogging = false; // 超慢跑進行中，由 jog.js 控制
+const bellWanted = () => alarmsWanted() || Boolean(state.timer?.end) || jogging;
 
 const RING_TIME = 60000;
 const TRY_TEXT = { eagle: "試聽大冠鷲", frogs: "試聽蛙鳴" };
@@ -1628,7 +1634,7 @@ function prepareBell() {
 document.addEventListener("click", prepareBell);
 
 async function updateWakeLock() {
-  const wanted = state.keepAwake && bellWanted() && !document.hidden;
+  const wanted = ((state.keepAwake && bellWanted()) || jogging) && !document.hidden;
   if (!wanted) {
     wakeLock?.release();
     wakeLock = null;
@@ -1643,9 +1649,9 @@ function renderAlarmButton() {
   const current = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   times.sort();
   const next = times.find((t) => t > current) || times[0];
-  const text = !alarmsWanted() ? "" : !bellReady ? "點一下" : next || "整點";
+  const text = jogging ? timeText(jogLeft()) : !alarmsWanted() ? "" : !bellReady ? "點一下" : next || "整點";
   $("openAlarms").replaceChildren(svg(BELL_ICON), el("span", { textContent: text }));
-  $("openAlarms").classList.toggle("on", alarmsWanted());
+  $("openAlarms").classList.toggle("on", alarmsWanted() || jogging);
   $("openAlarms").setAttribute("aria-label", next ? `鬧鐘，下一次 ${next}` : "鬧鐘");
 }
 function alarmsChanged() {
@@ -1717,7 +1723,25 @@ function alarmForm(alarm, i) {
   const test = el("button", { type: "button", className: "box", textContent: "試響", "aria-label": `試響第 ${i + 1} 組鬧鐘`, onclick: () => ringAlarm(alarm) });
   return el("div", {}, time, sound, text, test);
 }
+/* 超慢跑：節拍、計時和動畫都在 jog.js，點字卡才載入 */
+const JOG_ICON = stroke('<circle cx="14.500" cy="4" r="2"/><path d="M13 8.500l-1.500 5.500 3.500 2.500-.5 5M11.500 14l-2 3.500H5.500M13 8.500L9 9.500l-1.500 3M13 8.500l2.500 3 3-.5M2.500 7.500h3M2 11h2.500"/>');
+let jogCode = null;
+function renderJogCard(problem = "") {
+  const [name, note] = jogging ? [timeText(jogLeft()), "超慢跑進行中"] : ["超慢跑", problem || "每分鐘 180 步的節拍"];
+  $("openJog").replaceChildren(svg(JOG_ICON), el("strong", { textContent: name }), el("small", { textContent: note }));
+  $("openJog").classList.toggle("on", jogging);
+}
+$("openJog").onclick = async () => {
+  try {
+    await (jogCode ??= loadScript("jog.js"));
+  } catch {
+    jogCode = null; // 下次再試
+    return renderJogCard("載入失敗，請再點一次");
+  }
+  openJog();
+};
 function renderAlarms() {
+  renderJogCard();
   renderAlarmCards();
   $("alarmForms").replaceChildren(...state.alarms.map(alarmForm));
   $("chime").value = state.chime;
@@ -1779,7 +1803,7 @@ function dialIcon(part) {
   const angle = 2 * Math.PI * part;
   const [x, y] = [12 + 7 * Math.sin(angle), 13 - 7 * Math.cos(angle)].map((n) => n.toFixed(2));
   const fill =
-    part === 1 ? '<circle cx="12" cy="13" r="7" fill="currentColor"/>' : part ? `<path d="M12 13V6A7 7 0 0 1 ${x} ${y}z" fill="currentColor"/>` : "";
+    part === 1 ? '<circle cx="12" cy="13" r="7" fill="currentColor"/>' : part ? `<path d="M12 13V6A7 7 0 ${part > 0.5 ? 1 : 0} 1 ${x} ${y}z" fill="currentColor"/>` : "";
   return svg(fill + stroke(`<circle cx="12" cy="13" r="8.500"/><path d="M10 2h4M12 2v2.500${part ? "" : "M12 13V7.500"}"/>`));
 }
 
@@ -1970,6 +1994,8 @@ const IMPORTS = {
   keepAwake: only(isFlag),
   translate: only(isFlag),
   timerSound: only(isSound),
+  jog: only((v) => [20, 30, 40, 60].includes(v)),
+  jogVolume: only(isPercent),
   sleep: only((v) => v === 0 || SLEEP_TIMES.includes(v)),
   mood: only((v) => v === null || (isObject(v) && isDate(v.date) && MOODS.some(([id]) => id === v.id))),
 };

@@ -597,6 +597,26 @@ dialog input, dialog select, dialog textarea {
 .alarm-card[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .alarm-card span { max-width: 100%; overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
 .alarm-forms { display: grid; gap: 14px; }
+.jog-card { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 14px; padding: 10px 16px; border: 2px solid var(--accent); border-radius: 12px; text-align: left; }
+.jog-card svg { grid-row: span 2; width: 56px; height: 56px; }
+.jog-card strong { align-self: end; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.jog-card small { align-self: start; }
+.jog-card:hover { background: var(--hover); }
+.jog-card.on { background: var(--accent); color: var(--accent-ink); }
+#jogDialog { --skin: #ffffff; --skin-far: #e2e2e2; --shirt: #8f8f8f; --stripe: #ffffff; --shorts: #1c1c1c; --hair: #1c1c1c; --band: #ffffff; --sock: #ffffff; --shoe: #ffffff; --blush: #d8d8d8; width: min(480px, calc(100vw - 24px)); }
+[data-theme="scifi"] #jogDialog { --skin: #f6cfae; --skin-far: #cfa384; --shirt: #ff5cc8; --stripe: #ffffff; --shorts: #3f5fe0; --hair: #2b1c33; --band: #22e6ff; --sock: #ffffff; --shoe: #ffffff; --blush: #f09a90; }
+[data-theme="night"] #jogDialog { --skin: #2b2620; --skin-far: #1c1915; --shirt: #4f483e; --stripe: #14110e; --shorts: #14110e; --hair: #14110e; --band: #82786a; --sock: #4f483e; --shoe: #4f483e; --blush: #4a3a32; }
+.jog-stage { display: flex; align-items: flex-end; justify-content: center; }
+#jogKid svg { display: block; width: min(260px, 60vw, 34dvh); }
+#jogBeat { position: absolute; left: 20px; right: 20px; display: flex; justify-content: space-between; padding: 0 2%; pointer-events: none; }
+#jogBeat span { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--accent); border-radius: 50%; font-weight: 700; }
+#jogBeat[data-foot="left"] :first-child, #jogBeat[data-foot="right"] :last-child { background: var(--accent); color: var(--accent-ink); }
+#jogLeft { padding: 4px 0 10px; text-align: center; font-size: clamp(48px, 15vw, 84px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.timer-add.jog-times { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.jog-times [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.jog-times :disabled { opacity: .35; cursor: default; }
+.jog-volume { display: grid; gap: 4px; margin-bottom: 12px; }
+#jogVolume { padding: 0; border: 0; accent-color: var(--accent); }
 .alarm-forms > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border: 1.5px solid var(--accent); border-radius: 12px; }
 .alarm-forms input, .alarm-forms select { min-width: 0; padding: 8px; }
 .alarm-forms > div > :nth-child(3) { grid-column: 1; }

@@ -1,0 +1,255 @@
+/* 超慢跑：固定每分鐘 180 步。點鬧鐘裡的字卡才載入 */
+
+const JOG_TIMES = [20, 30, 40, 60];
+const JOG_CYCLE = 2 / 3; // 左右各一步的秒數，180 步／分
+const JOG_MINUTE = 60000;
+const run = { done: 0, since: 0 }; // 已經跑了幾毫秒；since 是這一段的開始時刻，0 表示暫停
+let beat = null; // { ctx, gain, source, from }
+
+/* ---------- 節拍：把六步的聲音做成剛好兩秒，由瀏覽器無縫重複，不靠計時器，才不會忽快忽慢 ---------- */
+function beatSound(ctx) {
+  const rate = ctx.sampleRate;
+  const buffer = ctx.createBuffer(1, rate * 2, rate);
+  const data = buffer.getChannelData(0);
+  for (let step = 0; step < 6; step++) {
+    const from = Math.round((step * rate) / 3);
+    const pitch = step % 2 ? 760 : 1020; // 左右腳一高一低
+    for (let i = 0; i < rate * 0.09; i++) {
+      const t = i / rate;
+      const wave = Math.sin(2 * Math.PI * pitch * t) + 0.35 * Math.sin(2 * Math.PI * pitch * 2.7 * t) * Math.exp(-t * 120);
+      data[from + i] = 0.7 * wave * Math.exp(-t * 55) * Math.min(1, t * 1500);
+    }
+  }
+  return buffer;
+}
+const DUCK = 0.4; // 電台有聲音時，節拍縮小到幾成
+const radioHeard = () => status === "playing" && !state.muted && state.volume > 0;
+// 只調節拍自己的音量，不動電台；慢慢變化，聽起來才不突兀
+function levelBeat() {
+  const level = ringing && !silentRing ? 0 : (state.jogVolume / 100) ** 2 * (radioHeard() ? DUCK : 1); // 鬧鐘響時先讓它安靜
+  beat?.gain.gain.setTargetAtTime(level, beat.ctx.currentTime, 0.12);
+  $("jogDuck").hidden = !(jogging && radioHeard());
+}
+function startBeat() {
+  if (!beat) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    beat = { ctx, gain: ctx.createGain(), sound: beatSound(ctx) };
+    beat.gain.gain.value = 0;
+    beat.gain.connect(ctx.destination);
+  }
+  const { ctx, gain, sound } = beat;
+  if (navigator.audioSession) navigator.audioSession.type = "playback"; // iPhone 開了靜音鍵也聽得到
+  ctx.resume();
+  levelBeat();
+  const source = ctx.createBufferSource();
+  Object.assign(source, { buffer: sound, loop: true, onended: () => jogging && checkJog() });
+  source.connect(gain);
+  beat.from = ctx.currentTime + 0.05;
+  source.start(beat.from);
+  source.stop(beat.from + jogLeft() / 1000);
+  beat.source = source;
+}
+function stopBeat() {
+  if (!beat?.source) return;
+  beat.source.onended = null;
+  beat.source.stop();
+  beat.source = null;
+  beat.ctx.suspend();
+  if (navigator.audioSession) navigator.audioSession.type = "auto";
+}
+// 現在跑到一個循環的哪裡：0 是右腳落地，0.5 是左腳落地
+function jogPhase() {
+  const { ctx, from } = beat;
+  const now = ctx.state === "running" ? ctx.currentTime - from - (ctx.outputLatency || ctx.baseLatency || 0) : performance.now() / 1000;
+  return (((now / JOG_CYCLE) % 1) + 1) % 1;
+}
+
+/* ---------- 計時 ---------- */
+const jogDone = () => run.done + (run.since ? Date.now() - run.since : 0);
+const jogLeft = () => Math.max(0, state.jog * JOG_MINUTE - jogDone());
+function renderJog() {
+  const done = jogDone();
+  $("jogLeft").textContent = timeText(jogLeft());
+  $("jogGo").textContent = jogging ? "暫停" : done ? "繼續" : "開始";
+  $("jogReset").setAttribute("aria-disabled", !done);
+  for (const button of $("jogTimes").children) {
+    button.setAttribute("aria-pressed", Number(button.dataset.minutes) === state.jog);
+    button.disabled = Number(button.dataset.minutes) * JOG_MINUTE <= done; // 已經跑超過的時間不能選
+  }
+  renderJogCard();
+  renderAlarmButton();
+}
+function setJogging(on) {
+  run.done = jogDone();
+  run.since = on ? Date.now() : 0;
+  jogging = on;
+  stopBeat();
+  if (on) {
+    startBeat();
+    requestAnimationFrame(animateKid);
+  }
+  renderJog();
+  levelBeat();
+  updateWakeLock();
+}
+function checkJog() {
+  if (jogLeft() > 0) {
+    if (beat.ctx.state !== "running") beat.ctx.resume(); // 接完電話或從背景回來
+    return renderJog();
+  }
+  if (beat.source) stopBeat();
+  if (ringing && !trying) return renderJog(); // 等鬧鐘響完再通知
+  resetJog();
+  ring("時間到", { text: `超慢跑 ${state.jog} 分鐘完成！喝口水，再慢慢走一走。`, sound: state.timerSound });
+}
+function resetJog() {
+  setJogging(false);
+  run.done = 0;
+  renderJog();
+  drawKid(0.25);
+}
+
+/* ---------- 慢跑的小朋友：依真實的超慢跑姿勢，用節拍算出手腳位置 ----------
+   小步幅、前腳掌先著地、膝蓋微彎、身體微微前傾、手肘約 90 度擺動；腳碰到地面的那一刻就是拍子。
+   面向右邊，所以靠近我們的是右腳 */
+const GROUND = 210;
+const STRIDE = 18; // 腳落在身體前後各多遠，踩地時跟著地面往後
+const TAU = 2 * Math.PI;
+const LEAN = 0.08; // 身體前傾
+const fix = (n) => n.toFixed(1);
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => t * t * (3 - 2 * t);
+// 一頭粗一頭細的肢體外形：兩個圓用切線連起來
+function taper([ax, ay, ra], [bx, by, rb]) {
+  const turn = Math.atan2(by - ay, bx - ax);
+  const open = Math.acos((ra - rb) / Math.hypot(bx - ax, by - ay));
+  const on = (x, y, r, angle) => `${fix(x + r * Math.cos(angle))} ${fix(y + r * Math.sin(angle))}`;
+  return `M${on(ax, ay, ra, turn - open)}L${on(bx, by, rb, turn - open)}A${rb} ${rb} 0 0 1 ${on(bx, by, rb, turn + open)}L${on(ax, ay, ra, turn + open)}A${ra} ${ra} 0 1 1 ${on(ax, ay, ra, turn - open)}z`;
+}
+// 先畫一層外框，再蓋上顏色，關節處才不會有線
+const part = (name, color) => `<path class="${name}" stroke="var(--ink)" stroke-width="4.500"/><path class="${name}" fill="${color}"/>`;
+const shoe = (name) => `<g class="${name}">
+  <path d="M-15-4.500c1-5 2.500-8 5-9.500 3-1 6 0 8 2 3 3.500 8 4.500 11 6.500 2 1.500 2.500 3.500 2 5.500H-15z" fill="var(--shoe)" stroke="var(--ink)" stroke-width="2.200"/>
+  <path d="M-15 0H10.500" stroke="var(--ink)" stroke-width="3.200"/><path d="M-5-10l3.500-2.500M-2-7.500l3.500-2.500" stroke="var(--shirt)" stroke-width="1.600"/></g>`;
+$("jogKid").innerHTML = `<svg viewBox="20 2 200 218" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <ellipse class="shade" cx="122" cy="${GROUND + 2}" rx="34" ry="4" fill="var(--ink)" opacity=".16"/>
+  <path class="road" d="M24 ${GROUND + 4}H216" stroke="var(--ink)" stroke-width="2.500" stroke-dasharray="52 20"/>
+  <g class="farSide">${part("farArm", "var(--skin-far)")}${part("farSleeve", "var(--shirt)")}
+  ${part("farLeg", "var(--skin-far)")}${part("farSock", "var(--sock)")}${shoe("farShoe")}${part("farShort", "var(--shorts)")}</g>
+  ${part("nearLeg", "var(--skin)")}${part("nearSock", "var(--sock)")}${shoe("nearShoe")}${part("nearShort", "var(--shorts)")}
+  <g class="body">
+    <path d="M113 56l-1 14h15l-1-12z" fill="var(--skin-far)" stroke="var(--ink)" stroke-width="2.200"/>
+    <path d="M110 68q9 5 18 0c6 2 8 8 8.500 17 .5 14-1.500 28-1 46q-16 5-31 0c0-16-4-30-2.500-45 .8-9 3-16 8-18z" fill="var(--shirt)" stroke="var(--ink)" stroke-width="2.200"/>
+    <path d="M134.500 92q-17 5-32 0M135 99q-17 5-32 0" stroke="var(--stripe)" stroke-width="2.600"/>
+  </g>
+  <g class="head">
+    <path d="M103 36c0-14 9-22 20-22 11 0 17 7 18 17 .3 3 .2 4 1 6l3 5.500c.6 1.400-.2 2.200-2 2.400l.2 3.600c.6 1-.2 1.600-.4 2.400.4 5-2 8-7 8.300-5 .3-9 1.500-12 3.300-11-1-20.800-12-20.800-26.500z" fill="var(--skin)" stroke="var(--ink)" stroke-width="2.200"/>
+    <path d="M143 50.500q-4 .8-7-1.500" stroke="var(--ink)" stroke-width="1.800"/>
+    <ellipse cx="135.500" cy="38" rx="1.900" ry="3" fill="var(--ink)"/><path d="M132 31.500q3.500-2 6.500-.5" stroke="var(--ink)" stroke-width="1.800"/>
+    <ellipse cx="130" cy="46.500" rx="4" ry="2.300" fill="var(--blush)"/>
+    <path class="hair" d="M142 28c-1-11-9-17.500-20-17.500-13 0-22.500 9-22.500 23 0 9 3 16 7.500 20.500 2-2 3-5 3.500-8l3-1.500 1.500-9 4-7c8 1.500 17 1.500 23-.5z" fill="var(--hair)" stroke="var(--ink)" stroke-width="2.200"/>
+    <path d="M100.500 28.500q21-2 41.500-3.500" stroke="var(--band)" stroke-width="5" stroke-linecap="butt"/>
+    <path d="M121 39.500c-3.500-3-8-.5-7.500 3.500.4 3.500 4 5.500 6.500 3" fill="var(--skin)" stroke="var(--ink)" stroke-width="2"/>
+  </g>
+  ${part("nearArm", "var(--skin)")}${part("nearSleeve", "var(--shirt)")}
+</svg>`;
+const kid = Object.fromEntries([...new Set([...$("jogKid").querySelectorAll("[class]")].map((node) => node.getAttribute("class")))].map((name) => [name, [...$("jogKid").querySelectorAll(`.${name}`)]]));
+const setAll = (name, key, value) => kid[name].forEach((node) => node.setAttribute(key, value));
+
+function drawLeg(side, phase, hipX, hipY) {
+  const [THIGH, SHIN] = [39, 38];
+  // 前腳掌的位置和腳跟抬起的角度
+  let x, y, heel;
+  if (phase < 0.5) {
+    const t = phase * 2;
+    x = STRIDE * (1 - 2 * t);
+    y = 0;
+    heel = t < 0.3 ? mix(9, 0, smooth(t / 0.3)) : t < 0.55 ? 0 : mix(0, 34, smooth((t - 0.55) / 0.45));
+  } else {
+    const t = phase * 2 - 1;
+    x = STRIDE * (-1 + 2 * smooth(t) - 2 * (t * (1 - t) * (1 - 2 * t))); // 離地和落地的瞬間，速度都和地面一樣
+    y = 11 * Math.sin(Math.PI * t) ** 1.5;
+    heel = t < 0.3 ? mix(34, 46, smooth(t / 0.3)) : mix(46, 9, smooth((t - 0.3) / 0.7));
+  }
+  const turn = (heel * Math.PI) / 180;
+  const [ballX, ballY] = [hipX + 12 + x, GROUND - y];
+  const ankleX = ballX - 12 * Math.cos(turn) + 11 * Math.sin(turn);
+  const ankleY = ballY - 12 * Math.sin(turn) - 11 * Math.cos(turn);
+  const [dx, dy] = [ankleX - hipX, ankleY - hipY];
+  const length = Math.hypot(dx, dy);
+  const reach = Math.min(length, THIGH + SHIN - 0.3);
+  const along = (THIGH ** 2 - SHIN ** 2 + reach ** 2) / (2 * reach);
+  const bend = Math.sqrt(THIGH ** 2 - along ** 2);
+  const kneeX = hipX + (dx * along + dy * bend) / length;
+  const kneeY = hipY + (dy * along - dx * bend) / length;
+  const shinAt = (t, r) => [mix(kneeX, ankleX, t), mix(kneeY, ankleY, t), r];
+  const thighAt = (t, r) => [mix(hipX, kneeX, t), mix(hipY, kneeY, t), r];
+  setAll(`${side}Leg`, "d", taper(thighAt(0, 11), thighAt(1, 7.8)) + taper(shinAt(0, 7.8), shinAt(0.35, 7.6)) + taper(shinAt(0.35, 7.6), shinAt(1, 4.6)));
+  setAll(`${side}Sock`, "d", taper(shinAt(0.74, 5.9), shinAt(1, 5.2)));
+  setAll(`${side}Short`, "d", taper(thighAt(0, 13.5), thighAt(0.62, 12)));
+  setAll(`${side}Shoe`, "transform", `translate(${fix(ballX)} ${fix(ballY)}) rotate(${fix(heel)})`);
+}
+function drawArm(side, phase, x, y) {
+  const swing = -Math.cos(TAU * (phase - 0.03)); // 手和同邊的腳前後相反
+  const upper = -0.42 + 0.42 * swing;
+  const fore = upper + 1.55 + 0.16 * swing;
+  const [elbowX, elbowY] = [x + 27 * Math.sin(upper), y + 27 * Math.cos(upper)];
+  const [handX, handY] = [elbowX + 24 * Math.sin(fore), elbowY + 24 * Math.cos(fore)];
+  setAll(`${side}Arm`, "d", taper([x, y, 6.5], [elbowX, elbowY, 5.2]) + taper([elbowX, elbowY, 5.2], [handX, handY, 3.9]) + taper([handX, handY, 5.6], [handX + 3 * Math.sin(fore), handY + 3 * Math.cos(fore), 5.2]));
+  setAll(`${side}Sleeve`, "d", taper([x, y, 8.2], [mix(x, elbowX, 0.55), mix(y, elbowY, 0.55), 8]));
+}
+function drawKid(phase) {
+  const other = (phase + 0.5) % 1;
+  const sink = 2.2 * Math.cos(2 * TAU * (phase - 0.17)); // 踩穩時最低，換腳時最高
+  const turn = 2.5 * Math.cos(TAU * phase); // 骨盆和肩膀互相反向扭轉
+  const hipY = 128.5 + sink;
+  drawLeg("near", phase, 118 + turn, hipY);
+  drawLeg("far", other, 121 - turn, hipY);
+  const shoulder = (x, y) => [119 + x - (y - 129) * LEAN, y + sink];
+  drawArm("near", phase, ...shoulder(-2 - turn, 75));
+  drawArm("far", other, ...shoulder(6 + turn, 75));
+  setAll("body", "transform", `translate(0 ${fix(sink - 2)}) rotate(${fix((LEAN * 180) / Math.PI)} 119 129)`);
+  setAll("head", "transform", `translate(${fix(75 * LEAN)} ${fix(sink * 0.75 - 1)}) rotate(${fix(1.2 * Math.cos(2 * TAU * (phase - 0.25)))} 120 60)`);
+  setAll("hair", "transform", `translate(0 ${fix(-0.5 * Math.cos(2 * TAU * (phase - 0.3)))})`);
+  setAll("shade", "rx", fix(33 + sink));
+  setAll("road", "stroke-dashoffset", fix(4 * STRIDE * phase));
+}
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function animateKid() {
+  if (!jogging || !$("jogDialog").open) return;
+  const phase = jogPhase();
+  if (!calm.matches) drawKid(phase);
+  $("jogBeat").dataset.foot = phase < 0.5 ? "right" : "left";
+  requestAnimationFrame(animateKid);
+}
+
+/* ---------- 視窗 ---------- */
+$("jogTimes").append(
+  ...JOG_TIMES.map((minutes) => {
+    const button = el("button", { type: "button", "aria-label": `跑 ${minutes} 分鐘` }, dialIcon(minutes / 60), `${minutes} 分`);
+    button.dataset.minutes = minutes;
+    button.onclick = () => {
+      state.jog = minutes;
+      save();
+      if (jogging) setJogging(true); // 換了時間，節拍停止的時刻也要跟著改
+      else renderJog();
+    };
+    return button;
+  }),
+);
+$("jogGo").onclick = () => setJogging(!jogging);
+$("jogReset").onclick = resetJog;
+$("jogVolume").oninput = (e) => {
+  state.jogVolume = Number(e.target.value);
+  $("jogVolumeText").textContent = `${state.jogVolume}%`;
+  levelBeat();
+  save();
+};
+function openJog() {
+  $("jogVolume").value = state.jogVolume;
+  $("jogVolumeText").textContent = `${state.jogVolume}%`;
+  renderJog();
+  $("jogDialog").showModal();
+  if (jogging) requestAnimationFrame(animateKid);
+  else drawKid(0.25);
+}
