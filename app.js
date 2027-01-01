@@ -96,8 +96,8 @@ addEventListener("storage", ({ key, newValue }) => {
   if (key !== STORE_KEY || !newValue) return;
   const { heard, jogDay } = JSON.parse(newValue);
   if (heard) state.heard = heard;
-  if (jogDay && !jogging) state.jogDay = jogDay;
-  renderJogCard();
+  if (jogDay && (!jogging || !jogDay.ms)) state.jogDay = jogDay; // 正在跑的分頁自己會累計，只接受別頁按了重新計算
+  window.renderJogCard?.();
 });
 
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
@@ -317,7 +317,7 @@ function openWith(id, files, open) {
 }
 const PLACE_FILES = ["data/countries.js", "place.js"];
 openWith("openSolar", ["orbit.js"], () => openSolar());
-openWith("openStations", [...PLACE_FILES, "picker.js"], () => openPicker());
+openWith("openStations", [...PLACE_FILES, "jogcard.js", "picker.js"], () => openPicker());
 openWith("openMap", ["places.js"], () => openPlaces());
 
 $("openMood").onclick = () => $("moodDialog").showModal();
@@ -1295,62 +1295,14 @@ function alarmForm(alarm, i) {
   const test = el("button", { type: "button", className: "box", textContent: "試響", "aria-label": `試響第 ${i + 1} 組鬧鐘`, onclick: () => ringAlarm(alarm) });
   return el("div", {}, time, sound, text, test);
 }
-/* 超慢跑：節拍、計時和動畫都在 jog.js，點字卡才載入 */
-// 圖示是 12 格的連續圖，由 dialogs.css 一格一格移動；不用重畫，所以幾乎不花運算。一圈左右各一步，遠側的手腳晚半圈
-const THIGH = [-32, -22, -12, -1, 11, 19, 17, 8, -9, -26, -33, -37];
-const SHIN = [22, 23, 24, 23, 21, 25, 50, 70, 82, 72, 56, 31];
-function jogRunner() {
-  const turn = (angle, at) => `transform="rotate(${Math.round(angle)} ${at})"`;
-  const leg = (i) => `<g ${turn(THIGH[i], "10.6 13.6")}><path d="M10.6 13.6v4"/><path ${turn(SHIN[i], "10.6 17.6")} d="M10.6 17.6v3.8h1.5"/></g>`;
-  const arm = (i) => `<path ${turn(14 + 38 * Math.cos((i * Math.PI) / 6), "12.3 7.9")} d="M12.3 7.9l-.6 3.500 3.400-.4"/>`;
-  const frames = THIGH.map((_, i) => {
-    const far = (i + 6) % 12;
-    const sink = (0.35 * Math.cos(((i - 2) * Math.PI) / 3) - 0.15).toFixed(2); // 踩穩時最低，換腳時最高
-    return `<svg x="${i * 24}" width="24" height="24"><path stroke-width="1.2" stroke-dasharray="3.5" stroke-dashoffset="${(i * 7) / 6}" d="M1 23h22"/><g stroke-width="1.6" transform="translate(0 ${sink})"><g opacity=".45">${arm(far)}${leg(far)}</g><circle cx="14" cy="3.400" r="1.900"/><path d="M12.3 7.700L10.6 13.6"/>${leg(i)}${arm(i)}</g></svg>`;
-  });
-  const strip = svg(stroke(frames.join("")));
-  strip.setAttribute("viewBox", "0 0 288 24");
-  return el("span", { className: "runner" }, strip);
-}
-// 爬山：今天累計跑滿 2 小時就登頂，位置由 dialogs.css 依 --up 放
-const PEAK = 2 * 60 * 60000;
-function jogPeak() {
-  const hill = svg(stroke('<g opacity=".45"><path d="M64 60L88 34l14 26"/></g><path d="M1 60h102M12 60L64 26h18L97 60"/><path d="M43 40l8 4 6-5 7 6 8-6 8 5 9-3"/><path d="M79 26V5"/><path class="flag" d="M79 5.500l14 4.500-14 4.500z"/>'));
-  hill.setAttribute("viewBox", "0 0 104 62");
-  return el("span", { className: "peak" }, hill, el("span", { className: "climber" }, jogRunner()));
-}
-const jogToday = () => (state.jogDay?.date === dateKey(new Date()) ? state.jogDay.ms : 0);
-// 鬧鐘和選台的最上面各有一張
-function jogCard(button) {
-  button.dataset.jog = "";
-  button.append(jogRunner(), el("strong"), el("small"), jogPeak());
-  button.onclick = async () => {
-    try {
-      await need("jog.js");
-    } catch {
-      return renderJogCard("載入失敗，請再點一次");
-    }
-    openJog();
-  };
-  return button;
-}
-function renderJogCard(problem = "") {
-  const today = jogToday();
-  const minutes = Math.floor(today / 60000);
-  const top = today >= PEAK;
-  const name = jogging ? timeText(jogLeft()) : "超慢跑";
-  const note = problem || `今天 ${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分${top ? "，登頂！" : ""}`;
-  for (const card of document.querySelectorAll("[data-jog]")) {
-    card.children[1].textContent = name; // 只換文字，動畫才不會每秒從頭開始
-    card.children[2].textContent = note;
-    card.classList.toggle("on", jogging);
-    card.classList.toggle("summit", top);
-    card.style.setProperty("--up", Math.min(1, today / PEAK).toFixed(3));
-  }
-}
 function renderAlarms() {
-  if (!$("openJog").firstChild) jogCard($("openJog"));
-  renderJogCard();
+  // 超慢跑的字卡另外載入，載不到也不影響鬧鐘
+  need("jogcard.js")
+    .then(() => {
+      if (!$("openJog").firstChild) jogCard($("openJog"));
+      renderJogCard();
+    })
+    .catch(() => {});
   renderAlarmCards();
   $("alarmForms").replaceChildren(...state.alarms.map(alarmForm));
   $("chime").value = state.chime;
@@ -1358,6 +1310,7 @@ function renderAlarms() {
   $("alarmVolumeText").textContent = `${state.alarmVolume}%`;
   $("keepAwake").checked = state.keepAwake;
 }
+$("openAlarms").addEventListener("pointerenter", () => need("jogcard.js").catch(() => {}), { once: true });
 $("openAlarms").onclick = () => {
   renderAlarms();
   $("alarmsDialog").showModal();

@@ -95,7 +95,7 @@ function renderJog() {
     button.setAttribute("aria-pressed", Number(button.dataset.minutes) === state.jog);
     button.disabled = Number(button.dataset.minutes) * JOG_MINUTE <= done; // 已經跑超過的時間不能選
   }
-  renderJogCard();
+  window.renderJogCard?.();
   renderAlarmButton();
 }
 function setJogging(on) {

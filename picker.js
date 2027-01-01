@@ -119,7 +119,7 @@ function renderStations() {
     starredCard.prepend(starIcon(true));
     $("stationList").className = "group-cards";
     $("stationList").replaceChildren(
-      jogCard(el("button", { type: "button", className: "jog-card" })),
+      jogCard(el("div")),
       starredCard,
       el("button", { type: "button", className: "group-card wide", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
       el("button", { type: "button", className: "group-card wide", onclick: openPodcasts }, svg(PODCAST_ICON), PODCAST_GROUP, el("small", { textContent: "兒童故事、新聞、科技" })),
