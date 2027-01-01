@@ -13,11 +13,11 @@ const captions = {
 };
 // 模型只懂中文和英文；Newstalk 不開放網頁讀取聲音
 const CAPTION_SKIP = ["NHK World Radio Japan", "franceinfo", "rbb24 Inforadio", "Newstalk"];
-// 兒童分類裡講中文或英文的電台
-const CAPTION_KIDS = ["ABC Kids listen", "Fun Kids", "Fun Kids Junior", "Fun Radio For Kids 睡前故事", "蛤蜊講故事"];
+// 字幕只給新聞和說話為主的電台；其他分類裡以談話或說故事為主的列在這裡
+const CAPTION_TALK = ["Fun Radio For Kids 睡前故事", "蛤蜊講故事", "飛碟電台"];
 const ENGLISH_LANDS = ["GB", "US", "AU", "NZ", "IE", "CA"];
 function canCaption(s) {
-  if (s.group === "兒童") return CAPTION_KIDS.includes(s.name);
+  if (CAPTION_TALK.includes(s.name)) return true;
   if (s.group !== "新聞與交通") return false;
   return STATIONS.some((mine) => mine.url === s.url) ? !CAPTION_SKIP.includes(s.name) : ENGLISH_LANDS.includes(s.cc);
 }

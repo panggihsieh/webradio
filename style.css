@@ -146,11 +146,11 @@ svg { fill: currentColor; display: block; }
 
 /*
  * 版面照設計圖（900 × 1120）固定排列，只整體等比例縮放。
- * --u 是設計圖上的 1px：寬高都放得下為準；太矮的視窗縮到 0.42 為止，改用捲動。
+ * --u 是設計圖上的 1px：寬高都放得下為準；太矮的視窗縮到 0.32 為止，改用捲動。
  * --w 是視窗比設計圖多出來的寬度，讓各區跟著變寬。
  */
 .board {
-  --u: min(100vw / 900, max(100dvh / 1120, .42px));
+  --u: min(100vw / 830, max(100dvh / 1120, .32px));
   --w: clamp(0px, 100vw - 900 * var(--u), 500 * var(--u));
   width: calc(800 * var(--u) + var(--w));
   height: calc(1120 * var(--u));
@@ -434,7 +434,7 @@ svg { fill: currentColor; display: block; }
     height: calc(1120 * var(--u) + var(--x));
   }
 }
-@media (max-aspect-ratio: 74/100), (min-aspect-ratio: 5/4) and (min-width: 740px) {
+@media (max-aspect-ratio: 74/100), (min-aspect-ratio: 5/4) and (min-width: 480px) {
   .top { height: calc(79 * var(--u) + 0.05 * var(--x)); }
   .theme-button { top: calc(11 * var(--u) + 0.02 * var(--x)); }
   .version { top: calc(10 * var(--u) + 0.02 * var(--x)); }
@@ -478,9 +478,9 @@ svg { fill: currentColor; display: block; }
  * 寬螢幕：左欄時鐘和月曆，右欄電台和天氣，寬度用滿。
  * 整個版面是 1760 × 700；抬頭和左欄的 --x 係數加起來是 0.61，所以多出來的高度要除以 0.61。
  */
-@media (min-aspect-ratio: 5/4) and (min-width: 740px) {
+@media (min-aspect-ratio: 5/4) and (min-width: 480px) {
   .board {
-    --u: min(100vw / 1760, max(100dvh / 700, .42px));
+    --u: min(100vw / 1760, max(100dvh / 700, .27px));
     --w: clamp(0px, (100vw - 1760 * var(--u)) / 2, 400 * var(--u));
     --x: clamp(0px, (100dvh - 700 * var(--u)) / .61, 1160 * var(--u));
     display: grid;
