@@ -21,7 +21,7 @@ const CAPTION_MODEL =
 // 模型只懂中文和英文；Newstalk 不開放網頁讀取聲音
 const CAPTION_SKIP = ["NHK World Radio Japan", "franceinfo", "rbb24 Inforadio", "Newstalk"];
 // 字幕只給新聞和說話為主的電台；其他分類裡以談話或說故事為主的列在這裡
-const CAPTION_TALK = ["Fun Radio For Kids 睡前故事", "蛤蜊講故事", "飛碟電台"];
+const CAPTION_TALK = ["Fun Radio For Kids 睡前故事（童話）", "蛤蜊講故事（童話）", "飛碟電台"];
 const ENGLISH_LANDS = ["GB", "US", "AU", "NZ", "IE", "CA"];
 function canCaption(s) {
   if (CAPTION_TALK.includes(s.name)) return true;

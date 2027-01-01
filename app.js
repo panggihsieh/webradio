@@ -853,7 +853,8 @@ const GROUP_ORDER = ["我的電台", "兒童", "古典音樂", "新聞與交通"
 function stationGroups() {
   const groups = { [MINE_GROUP]: byHabit(allStations().filter((s) => state.stars[s.url])) }; // 沒有收藏也要有這張字卡
   const sorted = {};
-  for (const s of byHabit(allStations())) (sorted[s.group] ??= [])[s.first ? "unshift" : "push"](s); // first：固定排在那一類的第 1 個
+  for (const s of byHabit(allStations())) (sorted[s.group] ??= []).push(s);
+  for (const list of Object.values(sorted)) list.sort((a, b) => (a.first || 99) - (b.first || 99)); // first：固定排在那一類的第幾個
   for (const group of GROUP_ORDER) if (sorted[group]) groups[group] = sorted[group];
   return { ...groups, ...sorted };
 }
