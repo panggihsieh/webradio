@@ -659,9 +659,10 @@ async function openGlobe() {
     $("globe").hidden = true; // 不支援 3D 或離線時，用下方的國家按鈕選
   }
 }
-// 點了電台：先跳出地球儀標出國家，同時開始連線；播放 3 秒後地球儀慢慢縮小消失
-const PLACE_TIME = 3000;
-const GROW_TIME = 1200;
+// 點了電台：先跳出地球儀標出國家，同時開始連線；看完後地球儀慢慢縮小消失。
+// 全程約 7 秒：拉近 2.4、停留 2.4、縮回整顆地球 1.2、視窗縮小 1（連線慢時會等到開始播放才倒數）
+const PLACE_TIME = 2400;
+const GROW_TIME = 1000;
 // 知道城市就拉近到城市；不知道的只標國家
 function stationSpot(s, code) {
   const country = countryName.of(code);
@@ -673,9 +674,12 @@ function stationSpot(s, code) {
   }
   if (code === "TW") return { name: country, at: [23.7, 120.95], span: 5, detailed: true };
   if (CITY_AT[s.city]) return { name: s.city === country ? country : `${country} ${s.city}`, at: CITY_AT[s.city], span: 5, detailed: true };
-  return { name: country, at: COUNTRY_AT[code], span: 34, detailed: false };
+  const [lat, lon, span] = COUNTRY_AT[code];
+  return { name: country, at: [lat, lon], span, detailed: false };
 }
-const FLY_TIME = 3000;
+const FLY_TIME = 2400;
+const BACK_TIME = 1200;
+let placeView = null;
 let placeGlobe = null;
 let placeReady = false;
 let placeTimer = 0;
@@ -692,8 +696,13 @@ function scalePlace(growing) {
 // 開始倒數後就一定會關，中途緩衝或斷線也不取消，才不會留下縮小的視窗擋住畫面
 function closePlaceSoon() {
   if (placeTimer || !placeReady || status !== "playing") return;
-  placeTimer = setTimeout(() => {
+  const shrink = () => {
     placeTimer = setTimeout(() => $("stationDialog").close(), scalePlace(false));
+  };
+  placeTimer = setTimeout(() => {
+    if (!placeView || matchMedia("(prefers-reduced-motion: reduce)").matches) return shrink();
+    placeView.flyBack(BACK_TIME); // 先縮回整顆地球，視窗再縮小消失
+    placeTimer = setTimeout(shrink, BACK_TIME);
   }, PLACE_TIME);
 }
 function playWithPlace(s) {
@@ -717,6 +726,7 @@ async function showStationPlace(s, code) {
   try {
     placeGlobe ??= createGlobe($("stationGlobe"), () => {}, true);
     const globe = await placeGlobe;
+    placeView = globe;
     if (request !== placeRequest) return;
     const spot = stationSpot(s, code);
     if (!opened) globe.reset();
@@ -731,7 +741,7 @@ async function showStationPlace(s, code) {
     placeGlobe = null;
     $("stationGlobe").hidden = true;
   }
-  if (!opened) await grown; // 放大並拉近之後才開始算 3 秒
+  if (!opened) await grown; // 放大並拉近之後才開始算停留時間
   if (request !== placeRequest) return;
   placeReady = true;
   closePlaceSoon();

@@ -399,7 +399,7 @@ async function createMap(container, onPick) {
 // near 為真時可以拉近到城市，並改用較精細的海岸線
 async function createGlobe(container, onPick, near = false) {
   const load = (name) => fetch(`data/${name}.json`).then((response) => (response.ok ? response.json() : Promise.reject(new Error(name))));
-  const [THREE, outlines, details] = await Promise.all([import(THREE_SRC), load("world"), near ? load("near") : []]);
+  const [THREE, outlines, details] = await Promise.all([import(THREE_SRC), load(near ? "world-mid" : "world"), near ? load("near") : []]);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const canvas = renderer.domElement;
@@ -427,12 +427,21 @@ async function createGlobe(container, onPick, near = false) {
   globe.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), sea));
   const lineMaterial = new THREE.LineBasicMaterial();
   const drawLines = (lines, r) => {
-    const points = lines.flatMap((line) => line.slice(1).flatMap((point, i) => [line[i], point].map(([lon, lat]) => onSphere([lat, lon], r))));
+    const points = [];
+    for (const line of lines) {
+      for (let i = 1; i < line.length; i++) {
+        const [[x0, y0], [x1, y1]] = [line[i - 1], line[i]];
+        const parts = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) || 1; // 很長的直線要分段，才會貼著球面
+        for (let k = 0; k < parts; k++) {
+          for (const t of [k / parts, (k + 1) / parts]) points.push(onSphere([y0 + (y1 - y0) * t, x0 + (x1 - x0) * t], r));
+        }
+      }
+    }
     const mesh = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), lineMaterial);
     globe.add(mesh);
     return mesh;
   };
-  const farLines = drawLines(outlines, 1.003);
+  const farLines = drawLines(outlines, near ? 1.0012 : 1.003);
   const counties = near ? Object.values(COUNTY_SHAPES).flat(2) : [];
   const nearLines = drawLines([...details, ...counties], 1.0008);
   // 台灣的縣市可以整塊塗色
@@ -487,7 +496,7 @@ async function createGlobe(container, onPick, near = false) {
     const t = Math.min(1, (performance.now() - flight.start) / flight.time);
     const ease = (v) => v * v * (3 - 2 * v);
     const turn = ease(Math.min(1, t / 0.6)); // 先轉到位，再往下拉近
-    const drop = ease(Math.max(0, (t - 0.25) / 0.75));
+    const drop = ease(Math.max(0, (t - flight.delay) / (1 - flight.delay)));
     const { from, to } = flight;
     now.x = from.x + (to.x - from.x) * turn;
     now.y = from.y + (to.y - from.y) * turn;
@@ -643,9 +652,15 @@ async function createGlobe(container, onPick, near = false) {
       fillCounty(county);
       if (flight) endFlight();
       return new Promise((done) => {
-        flight = { from: { ...now, height: distance - 1 }, to, start: performance.now(), time: Math.max(1, time), done };
+        flight = { from: { ...now, height: distance - 1 }, to, start: performance.now(), time: Math.max(1, time), delay: 0.25, done };
         draw();
       });
+    },
+    // 原地拉遠，回到看得見整顆地球
+    flyBack(time) {
+      if (flight) endFlight();
+      flight = { from: { ...now, height: distance - 1 }, to: { ...now, height: FAR - 1 }, start: performance.now(), time, delay: 0, done() {} };
+      draw();
     },
     reset() {
       distance = FAR;
