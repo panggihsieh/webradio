@@ -807,5 +807,6 @@ summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
 /* 在 Facebook、Instagram 等 App 裡打開時的提示 */
 .inapp { display: none; position: fixed; z-index: 10; inset: auto 0 0; align-items: center; gap: 8px; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)) 16px; background: var(--accent); color: var(--accent-ink); font-size: 17px; line-height: 1.4; }
 [data-inapp] .inapp { display: flex; }
+[data-inapp="ios"] .inapp .android, [data-inapp="android"] .inapp .ios { display: none; }
 .inapp p { flex: 1; margin: 0; }
 .inapp button { flex: none; width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }
