@@ -8,8 +8,8 @@
     {"name":"RTL","group":"世界綜合","area":"法國","cc":"FR","url":"https://live.m6radio.quortex.io/webM89Hc99XApzgfhXNX8ASN5/grouprtl/national/short/audio-64000/index.m3u8","hls":true},
     {"name":"Pulse 102.7 FM (The Hits)","group":"流行熱門","area":"美國","cc":"US","url":"https://a10.asurahosting.com:7100/radio.mp3"},
     {"name":"DamarTurk FM","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://live.radyositesihazir.com:10997/stream?type=http&nocache=99881"},
-    {"name":"Smooth Jazz Lounge","group":"爵士與輕鬆","area":"巴西","cc":"BR","url":"https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge"},
     {"name":"BBC World Service","group":"新聞與交通","area":"英國","cc":"GB","url":"https://stream.live.vc.bbcmedia.co.uk/bbc_world_service"},
+    {"name":"Smooth Jazz Lounge","group":"爵士與輕鬆","area":"巴西","cc":"BR","url":"https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge"},
     {"name":"Новогоднее радио","group":"流行熱門","area":"俄羅斯","cc":"RU","url":"https://s3.radiostreams.ru/novogodneeradio"},
     {"name":"JOY TÜRK TURKEY","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC?/"},
     {"name":"Nostalgie HQ","group":"搖滾與懷舊","area":"法國","cc":"FR","url":"https://streaming.nrjaudio.fm/oua8a3w2dqao?origine=playernostalgie&aw_0_req.userConsentV2=&aw_0_1st.station="},
@@ -32,8 +32,8 @@
     {"name":"Nrj Hits","group":"流行熱門","area":"法國","cc":"FR","url":"https://streaming.nrjaudio.fm/ou7xugf3s5gi?origine=playernrj&aw_0_req.userConsentV2=&aw_0_1st.station=NRJ-Hits"},
     {"name":"CAPITAL - The UK's No.1 Hit Music Station","group":"流行熱門","area":"英國","cc":"GB","url":"https://media-ssl.musicradio.com/CapitalUK"},
     {"name":"LOS40 Classic","group":"流行熱門","area":"西班牙","cc":"ES","url":"https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_CLASSIC.mp3"},
-    {"name":"ORF Hitradio Ö3 | HQ","group":"流行熱門","area":"奧地利","cc":"AT","url":"https://orf-live.ors-shoutcast.at/oe3-q2a"},
     {"name":"Radio 357","group":"流行熱門","area":"波蘭","cc":"PL","url":"https://n-11-21.dcs.redcdn.pl/sc/o2/radio357/live/radio357_pr.livx?preroll=0"},
+    {"name":"ORF Hitradio Ö3 | HQ","group":"流行熱門","area":"奧地利","cc":"AT","url":"https://orf-live.ors-shoutcast.at/oe3-q2a"},
     {"name":"Alem Fm","group":"古典音樂","area":"土耳其","cc":"TR","url":"https://turkmedya.radyotvonline.net/alemfmaac"},
     {"name":"MANGORADIO","group":"世界綜合","area":"德國","cc":"DE","url":"https://mangoradio.stream.laut.fm/mangoradio"},
     {"name":"# 70s 80s 90s RdMix Network","group":"搖滾與懷舊","area":"加拿大","cc":"CA","url":"https://cast1.torontocast.com:1830/stream"},
@@ -41,14 +41,15 @@
     {"name":"KRAL TÜRK FM","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://live.radyositesihazir.com/8032/stream"},
     {"name":"Top Hits","group":"流行熱門","area":"美國","cc":"US","url":"https://api.onlyhit.us/tophits"},
     {"name":"Super Fm","group":"流行熱門","area":"土耳其","cc":"TR","url":"https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_SC"},
-    {"name":"KISS (UK)","group":"流行熱門","area":"英國","cc":"GB","url":"https://live-bauerkiss.sharp-stream.com/kissnational.mp3?direct=true&aw_0_1st.skey=1602676850"},
     {"name":"Русское Радио","group":"流行熱門","area":"俄羅斯","cc":"RU","url":"https://rusradio.hostingradio.ru/rusradio96.aacp"},
+    {"name":"KISS (UK)","group":"流行熱門","area":"英國","cc":"GB","url":"https://live-bauerkiss.sharp-stream.com/kissnational.mp3?direct=true&aw_0_1st.skey=1602676850"},
     {"name":"Classic FM HD","group":"古典音樂","area":"英國","cc":"GB","url":"https://ice-sov.musicradio.com/ClassicFMHD?hdauth=:2000000000:a290d4b39a16153061d4c743008b9fe8d424a7e5ec6469d40acf51fdcd336e80"},
     {"name":"Smooth Chill","group":"爵士與輕鬆","area":"英國","cc":"GB","url":"https://media-ssl.musicradio.com/ChillMP3"},
     {"name":"Virgin Radio Italy","group":"搖滾與懷舊","area":"義大利","cc":"IT","url":"https://icy.unitedradio.it/Virgin.mp3"},
     {"name":"Radio Italia Solo Musica Italiana","group":"流行熱門","area":"義大利","cc":"IT","url":"https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/stream01/streamPlaylist.m3u8","hls":true},
     {"name":"Radio Swiss Jazz (AAC 192)","group":"爵士與輕鬆","area":"瑞士","cc":"CH","url":"https://stream.srg-ssr.ch/srgssr/rsj/aac/192"},
     {"name":"Kameme FM","group":"世界綜合","area":"肯亞","cc":"KE","url":"https://kamemefm-atunwadigital.streamguys1.com/kamemefm"},
-    {"name":"OLDIE ANTENNE","group":"搖滾與懷舊","area":"德國","cc":"DE","url":"https://s1-webradio.oldie-antenne.de/oldie-antenne?aw_0_1st.playerid=OldieAntenneWebPlayer"}
+    {"name":"OLDIE ANTENNE","group":"搖滾與懷舊","area":"德國","cc":"DE","url":"https://s1-webradio.oldie-antenne.de/oldie-antenne?aw_0_1st.playerid=OldieAntenneWebPlayer"},
+    {"name":"Classic Vinyl HD","group":"爵士與輕鬆","area":"美國","cc":"US","url":"https://icecast.walmradio.com:8443/classic"}
   ]
 }
