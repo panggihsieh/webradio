@@ -45,10 +45,8 @@ function termOf(date) {
  * 地軸永遠朝同一個方向傾斜，所以太陽直射的緯度會在南北回歸線之間移動。
  */
 async function createOrbit(container, onPick) {
-  const [THREE, outlines] = await Promise.all([
-    import(THREE_SRC),
-    fetch("data/world.json").then((response) => (response.ok ? response.json() : Promise.reject(new Error("world")))),
-  ]);
+  const load = (name) => fetch(`data/${name}.json`).then((response) => (response.ok ? response.json() : Promise.reject(new Error(name))));
+  const [THREE, outlines, land] = await Promise.all([import(THREE_SRC), load("world"), load("land")]);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setScissorTest(true);
@@ -85,6 +83,7 @@ async function createOrbit(container, onPick) {
   const axisMaterial = new THREE.LineBasicMaterial();
   const latitudeMaterial = new THREE.LineBasicMaterial();
   const seaMaterial = new THREE.MeshLambertMaterial();
+  const landMaterial = new THREE.MeshLambertMaterial();
   const homeMaterial = new THREE.MeshBasicMaterial();
   scene.add(onLayer(new THREE.Mesh(new THREE.SphereGeometry(0.6, 48, 32), sunMaterial), 1));
   scene.add(onLayer(line(Array.from({ length: 180 }, (_, i) => seen(i * 2)), orbitMaterial, THREE.LineLoop), 1));
@@ -100,6 +99,7 @@ async function createOrbit(container, onPick) {
   scene.add(earth);
   const onEarth = (lon, lat, r) => new THREE.Vector3(Math.cos(lat * DEG) * Math.cos(lon * DEG) * r, Math.sin(lat * DEG) * r, -Math.cos(lat * DEG) * Math.sin(lon * DEG) * r);
   spin.add(new THREE.Mesh(new THREE.SphereGeometry(SIZE, 64, 48), seaMaterial));
+  spin.add(new THREE.Mesh(landGeometry(THREE, land, (lon, lat) => onEarth(lon, lat, SIZE * 1.002)), landMaterial));
   const coast = [];
   for (const points of outlines) for (let i = 1; i < points.length; i++) coast.push(onEarth(...points[i - 1], SIZE * 1.004), onEarth(...points[i], SIZE * 1.004));
   spin.add(line(coast, coastMaterial, THREE.LineSegments));
@@ -285,6 +285,7 @@ async function createOrbit(container, onPick) {
       axisMaterial.color.set(color("--axis"));
       latitudeMaterial.color.set(color("--latitude"));
       seaMaterial.color.set(color("--sea"));
+      landMaterial.color.set(color("--land"));
       homeMaterial.color.set(color("--here"));
       buttons.forEach((button, i) => {
         const date = nextTerm(i);

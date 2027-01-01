@@ -77,6 +77,23 @@ const STATIONS = [
   { group: "新聞與交通", area: "卡達", city: "杜哈", cc: "QA", name: "Al Jazeera English", url: "https://live-hls-audio-web-aje.getaj.net/VOICE-AJE/index.m3u8" },
   { group: "新聞與交通", area: "法國", city: "巴黎", name: "franceinfo", url: "https://icecast.radiofrance.fr/franceinfo-midfi.mp3" },
   { group: "新聞與交通", area: "德國", city: "柏林", name: "rbb24 Inforadio", url: "https://dispatcher.rndfnk.com/rbb/inforadio/live/mp3/mid" },
+  { group: "兒童", area: "澳洲", city: "雪梨", cc: "AU", name: "ABC Kids listen", url: "https://streaming.abc-cdn.net.au/audio/hls/abckids.m3u8" },
+  { group: "兒童", area: "英國", city: "倫敦", cc: "GB", name: "Fun Kids", url: "https://listen-funkids.sharp-stream.com/funkids.mp3" },
+  { group: "兒童", area: "英國", city: "倫敦", cc: "GB", name: "Fun Kids Junior", url: "https://listen-funkids.sharp-stream.com/funkidsjunior.mp3" },
+  { group: "兒童", area: "阿拉伯聯合大公國", city: "杜拜", cc: "AE", name: "Fun Radio For Kids 睡前故事", url: "https://drive.uber.radio/uber/forkidzbedtimestories/icecast.audio" },
+  { group: "兒童", area: "中國", cc: "CN", name: "蛤蜊講故事", url: "https://rscdn.ajmide.com/r_2951/nglive_2951.m3u8" },
+  { group: "兒童", area: "法國", city: "巴黎", cc: "FR", name: "Mon Petit France Inter", url: "https://stream.radiofrance.fr/monpetitfranceinter/monpetitfranceinter_hifi.m3u8" },
+  { group: "兒童", area: "德國", city: "科隆", cc: "DE", name: "Mausradio", url: "https://wdr-diemaus-live.icecastssl.wdr.de/wdr/diemaus/live/mp3/128/stream.mp3" },
+  { group: "兒童", area: "德國", city: "柏林", cc: "DE", name: "Radio Teddy", url: "https://streamtdy.ir-media-tec.com/live/mp3-128/web/play.mp3" },
+  { group: "兒童", area: "德國", cc: "DE", name: "TOGGO Radio", url: "https://radio.toggo.de/live/mp3-192" },
+  { group: "兒童", area: "波蘭", city: "華沙", cc: "PL", name: "Polskie Radio Dzieciom", url: "https://stream85.polskieradio.pl/live/radio_dzieciom.sdp/playlist.m3u8" },
+  { group: "兒童", area: "匈牙利", city: "布達佩斯", cc: "HU", name: "Csukás Meserádió", url: "https://mr-stream.connectmedia.hu/4611/mr10.mp3" },
+  { group: "兒童", area: "斯洛伐克", city: "布拉提斯拉瓦", cc: "SK", name: "Rádio Junior", url: "https://icecast.stv.livebox.sk/junior_128.mp3" },
+  { group: "兒童", area: "羅馬尼亞", cc: "RO", name: "Radio Kids", url: "https://live.radiokids.ro/radio" },
+  { group: "兒童", area: "荷蘭", cc: "NL", name: "RadioNL Kids", url: "https://stream.radionlkids.nl/rnlkids" },
+  { group: "兒童", area: "比利時", city: "布魯塞爾", cc: "BE", name: "Ketnet Hits", url: "https://icecast.vrtcdn.be/ketnetradio-high.mp3" },
+  { group: "兒童", area: "瑞典", cc: "SE", name: "Bananradion", url: "https://lyssna.bananradion.se/listen/bananradion/128aac" },
+  { group: "兒童", area: "瑞士", cc: "CH", name: "1.FM Kids FM", url: "https://strm112.1.fm/kidsfm_mobile_mp3" },
 ];
 
 // 電台總部所在城市的座標 [緯度, 經度]；台灣的縣市直接用縣市界線
@@ -104,4 +121,9 @@ const CITY_AT = {
   雪梨: [-33.87, 151.21],
   威靈頓: [-41.29, 174.78],
   杜哈: [25.29, 51.53],
+  杜拜: [25.2, 55.27],
+  科隆: [50.94, 6.96],
+  華沙: [52.23, 21.01],
+  布達佩斯: [47.5, 19.04],
+  布拉提斯拉瓦: [48.15, 17.11],
 };

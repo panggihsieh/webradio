@@ -1,4 +1,4 @@
-/* 新聞電台的即時字幕：按「字幕」才載入辨識程式和模型 */
+/* 新聞和兒童電台的即時字幕：按「字幕」才載入辨識程式和模型 */
 const captions = {
   on: false,
   ready: false,
@@ -13,8 +13,11 @@ const captions = {
 };
 // 模型只懂中文和英文；Newstalk 不開放網頁讀取聲音
 const CAPTION_SKIP = ["NHK World Radio Japan", "franceinfo", "rbb24 Inforadio", "Newstalk"];
+// 兒童分類裡講中文或英文的電台
+const CAPTION_KIDS = ["ABC Kids listen", "Fun Kids", "Fun Kids Junior", "Fun Radio For Kids 睡前故事", "蛤蜊講故事"];
 const ENGLISH_LANDS = ["GB", "US", "AU", "NZ", "IE", "CA"];
 function canCaption(s) {
+  if (s.group === "兒童") return CAPTION_KIDS.includes(s.name);
   if (s.group !== "新聞與交通") return false;
   return STATIONS.some((mine) => mine.url === s.url) ? !CAPTION_SKIP.includes(s.name) : ENGLISH_LANDS.includes(s.cc);
 }

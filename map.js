@@ -397,9 +397,36 @@ async function createMap(container, onPick) {
 
 // 選台用的地球儀。show(countries) 放上各國 [{ code, name, count, at: [緯度, 經度] }]，select(code) 轉到那一國
 // near 為真時可以拉近到城市，並改用較精細的海岸線
+// 陸地的面：data/land*.json 是切成小塊的多邊形，座標是 0.01 度的整數、逐點記差值；place(經度, 緯度) 回傳球面上的點
+function landGeometry(THREE, pieces, place) {
+  const points = [];
+  const faces = [];
+  for (const piece of pieces) {
+    const rings = piece.map((flat) => {
+      const ring = [];
+      let x = 0;
+      let y = 0;
+      for (let i = 0; i < flat.length; i += 2) ring.push(new THREE.Vector2((x += flat[i]) / 100, (y += flat[i + 1]) / 100));
+      return ring;
+    });
+    const base = points.length;
+    points.push(...rings.flat().map((p) => place(p.x, p.y)));
+    for (const face of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) faces.push(...face.map((i) => base + i));
+  }
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(points.flatMap((p) => p.clone().normalize().toArray()), 3));
+  geometry.setIndex(faces);
+  return geometry;
+}
 async function createGlobe(container, onPick, near = false) {
   const load = (name) => fetch(`data/${name}.json`).then((response) => (response.ok ? response.json() : Promise.reject(new Error(name))));
-  const [THREE, outlines, details] = await Promise.all([import(THREE_SRC), load(near ? "world-mid" : "world"), near ? load("near") : []]);
+  const [THREE, outlines, details, land, nearLand] = await Promise.all([
+    import(THREE_SRC),
+    load(near ? "world-mid" : "world"),
+    near ? load("near") : [],
+    near ? load("land-mid") : load("land").then((pieces) => [pieces, []]), // [一直顯示的, 拉近後換成精細版的]
+    near ? load("land-near") : [],
+  ]);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const canvas = renderer.domElement;
@@ -407,7 +434,10 @@ async function createGlobe(container, onPick, near = false) {
   labels.className = "map-labels";
   const zoomBar = document.createElement("div");
   zoomBar.className = "map-zoom";
-  container.replaceChildren(canvas, labels, zoomBar);
+  const key = document.createElement("p");
+  key.className = "map-key";
+  key.innerHTML = '<i class="land"></i>陸地 <i class="sea"></i>海洋';
+  container.replaceChildren(canvas, labels, key, zoomBar);
 
   const RAD = Math.PI / 180;
   const FAR = 4.1;
@@ -424,7 +454,20 @@ async function createGlobe(container, onPick, near = false) {
     new THREE.Vector3(Math.cos(lat * RAD) * Math.sin(lon * RAD) * r, Math.sin(lat * RAD) * r, Math.cos(lat * RAD) * Math.cos(lon * RAD) * r);
 
   const sea = new THREE.MeshLambertMaterial();
-  globe.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), sea));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), sea);
+  ball.renderOrder = -2;
+  globe.add(ball);
+  // 陸地直接畫在海洋上面，背面那半球因為面朝後方，不會畫出來
+  const landMaterial = new THREE.MeshLambertMaterial({ depthTest: false, depthWrite: false });
+  const addLand = (pieces) => {
+    const mesh = new THREE.Mesh(landGeometry(THREE, pieces, (lon, lat) => onSphere([lat, lon], 1)), landMaterial);
+    mesh.renderOrder = -1;
+    globe.add(mesh);
+    return mesh;
+  };
+  addLand(land[0]);
+  const farLand = addLand(land[1]);
+  const closeLand = addLand(nearLand);
   const lineMaterial = new THREE.LineBasicMaterial();
   const drawLines = (lines, r) => {
     const points = [];
@@ -446,7 +489,6 @@ async function createGlobe(container, onPick, near = false) {
   const nearLines = drawLines([...details, ...counties], 1.0008);
   // 台灣的縣市可以整塊塗色
   const areaMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  const landMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   let area = null;
   function countyMesh(names, material, r) {
     const shapes = names.flatMap((name) => COUNTY_SHAPES[name]).map(([outer, ...holes]) => {
@@ -459,9 +501,11 @@ async function createGlobe(container, onPick, near = false) {
     for (let i = 0; i < at.count; i++) {
       const p = onSphere([at.getY(i), at.getX(i)], r);
       at.setXYZ(i, p.x, p.y, p.z);
+      geometry.attributes.normal.setXYZ(i, p.x, p.y, p.z);
     }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
+    if (material === landMaterial) mesh.renderOrder = -1;
     globe.add(mesh);
     return mesh;
   }
@@ -527,6 +571,8 @@ async function createGlobe(container, onPick, near = false) {
     const close = near && distance < CLOSE && closeUp;
     nearLines.visible = close;
     farLines.visible = !close;
+    closeLand.visible = close;
+    farLand.visible = !close;
     for (const c of countries) c.dot.scale.setScalar((c.code === selected ? 1.7 : 1) * ((distance - 1) / (FAR - 1)));
     renderer.render(scene, camera);
 
@@ -608,11 +654,11 @@ async function createGlobe(container, onPick, near = false) {
   function paint() {
     const css = getComputedStyle(document.documentElement);
     const color = (name) => css.getPropertyValue(name).trim();
-    sea.color.set(color("--north"));
+    sea.color.set(color("--ocean"));
     lineMaterial.color.set(color("--border"));
     dotMaterial.color.set(color("--red"));
     areaMaterial.color.set(color("--mark"));
-    landMaterial.color.set(color("--central"));
+    landMaterial.color.set(color("--land"));
     for (const c of countries) c.label.classList.toggle("on", c.code === selected);
     draw();
   }
