@@ -19,6 +19,8 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 - 熱門電台名單 data/top50.json 取自 Radio Browser  https://www.radio-browser.info/
 - 即時字幕 captions/ 的 sherpa-onnx v1.13.7 為 Apache-2.0（Copyright 新一代 Kaldi 團隊）  https://github.com/k2-fsa/sherpa-onnx
   語音模型 streaming-zipformer-bilingual-zh-en-2023-02-20（電腦）、k2fsa-zipformer-bilingual-zh-en-t（手機）由 Hugging Face 載入，Apache-2.0；簡轉繁 opencc-js 由 jsDelivr 載入，MIT、Apache-2.0
+- 手機翻譯 captions/bergamot-translator.* 為 Mozilla 的 bergamot-translator v0.6.0，MPL-2.0  https://github.com/mozilla/translations
+  翻譯模型為 Mozilla Firefox Translations（zh_hant-en、en-zh_hant），由 Hugging Face 載入，MPL-2.0
 - three.js、hls.js 由 jsDelivr 載入，分別為 MIT、Apache-2.0
 - 天氣資料由 Open-Meteo 提供，CC BY 4.0  https://open-meteo.com/
 - 電台內容與名稱屬各電台所有

@@ -1018,6 +1018,8 @@ const drops = (paths) => paths.map((d, i) => `<path class="drop" style="--i:${i}
 const ICONS = {
   sun: '<circle cx="12" cy="12" r="4.5"/><path class="rays" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
   cloud: CLOUD,
+  // 陰天：兩朵實心烏雲前後交錯飄過
+  overcast: '<path class="dark back" d="M10.500 12h9a3.300 3.300 0 0 0 .5-6.560A5 5 0 0 0 10.200 6.300 2.900 2.900 0 0 0 10.500 12z"/><path class="dark" d="M6 19.500h10.500a4.100 4.100 0 0 0 .6-8.150A6.200 6.200 0 0 0 5 12.400 3.600 3.600 0 0 0 6 19.500z"/>',
   fog: `${HIGH_CLOUD}<path class="mist" d="M4 18h16"/><path class="mist back" d="M7 21.5h10"/>`,
   drizzle: `${HIGH_CLOUD}${drops(["M8 17.5l-.7 1.5", "M12.5 17.5l-.7 1.5", "M17 17.5l-.7 1.5", "M10 21l-.4 1", "M14.500 21l-.4 1"])}`,
   rain: `${HIGH_CLOUD}${drops(["M8.500 17.500l-2 5", "M13 17.500l-2 5", "M17.500 17.500l-2 5"])}`,
@@ -1035,7 +1037,7 @@ const WMO = [
   [[0], "晴", "sun"],
   [[1], "晴時多雲", "sun"],
   [[2], "多雲", "cloud"],
-  [[3], "陰", "cloud"],
+  [[3], "陰", "overcast"],
   [[45, 48], "霧", "fog"],
   [[51, 53, 55], "毛毛雨", "drizzle"],
   [[56, 57, 66, 67], "凍雨", "rain"],

@@ -374,7 +374,7 @@ svg { fill: currentColor; display: block; }
 #captionText div:last-child { opacity: 1; font-weight: 700; }
 #captionText .translated { color: var(--blue); font-weight: 400; }
 [data-theme="mono"] #captionText .translated { padding-left: .6em; border-left: .15em solid var(--ink); color: inherit; }
-#captionTranslate { position: absolute; right: calc(8 * var(--u)); bottom: calc(8 * var(--u)); min-width: max(32px, calc(46 * var(--u))); height: max(32px, calc(46 * var(--u))); border: max(1px, calc(1.5 * var(--u))) solid var(--accent); border-radius: calc(7 * var(--u)); background: var(--bg); font-size: max(15px, calc(24 * var(--u))); }
+#captionTranslate { padding: 0 max(6px, calc(9 * var(--u))); white-space: nowrap; position: absolute; right: calc(8 * var(--u)); bottom: calc(8 * var(--u)); min-width: max(32px, calc(46 * var(--u))); height: max(32px, calc(46 * var(--u))); border: max(1px, calc(1.5 * var(--u))) solid var(--accent); border-radius: calc(7 * var(--u)); background: var(--bg); font-size: max(15px, calc(24 * var(--u))); }
 #captionTranslate[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 #captionClose { position: absolute; right: 0; top: 0; width: max(40px, calc(60 * var(--u))); height: max(40px, calc(60 * var(--u))); font-size: calc(30 * var(--u)); }
 
@@ -399,6 +399,11 @@ svg { fill: currentColor; display: block; }
 @keyframes shine { 50% { opacity: .25; transform: rotate(22.5deg) scale(.86); } }
 .day .drift { animation: drift 5s ease-in-out infinite alternate; }
 @keyframes drift { from { transform: translateX(-1px); } to { transform: translateX(1px); } }
+.day .dark { fill: currentColor; stroke: var(--bg); stroke-width: 1.2; animation: gloom 4.5s ease-in-out infinite alternate; }
+.day .dark.back { fill: color-mix(in srgb, currentColor 50%, var(--bg)); animation: gloom-back 6s ease-in-out infinite alternate; }
+.day:first-child .dark { stroke: var(--wx-today); }
+@keyframes gloom { from { transform: translateX(-1.300px); } to { transform: translateX(2.300px); } }
+@keyframes gloom-back { from { transform: translateX(1.200px); } to { transform: translateX(-5px); } }
 .day .mist { animation: drift 3s ease-in-out infinite alternate; }
 .day .mist.back { animation-direction: alternate-reverse; }
 .day .drop { animation: fall 1.3s linear calc(var(--i) * -.47s) infinite; }
@@ -421,7 +426,7 @@ svg { fill: currentColor; display: block; }
 .temp svg, .high { color: var(--red); }
 .low { color: var(--blue); }
 .i-sun { color: #d97a00; }
-.i-cloud, .i-fog { color: #5d7f9c; }
+.i-cloud, .i-overcast, .i-fog { color: #5d7f9c; }
 .i-drizzle, .i-rain { color: var(--blue); }
 .i-snow { color: #2f93b8; }
 .i-thunder { color: #8a4fd0; }

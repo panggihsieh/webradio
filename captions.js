@@ -48,7 +48,7 @@ function clearCaptions() {
   renderCaptions();
 }
 
-/* 翻譯：用瀏覽器內建的翻譯模型，在這台裝置上執行。中文翻英文、英文翻中文 */
+/* 翻譯：中文翻英文、英文翻中文，都在這台裝置上執行。優先用瀏覽器內建的；沒有的話（iPhone 等）改用下載的模型 */
 const translators = {}; // { zh: Promise, en: Promise }，內容是翻譯器；不能用時是 null
 const LANGUAGES = { zh: "zh-Hant", en: "en" };
 const languageOf = (text) => (/[\u4e00-\u9fff]/.test(text) ? "zh" : "en");
@@ -69,16 +69,94 @@ function makeTranslator(from) {
   });
   return translators[from];
 }
+// 下載的翻譯模型：一次只載入這一台電台需要的方向，比較省記憶體
+const LOCAL_SIZE = "37 MB";
+const LOCAL_LOADING = "webradio-translate-loading"; // 載入途中網頁被系統關掉時會留下來，下次就不自動載入
+const local = { needed: !("Translator" in self), from: "", ask: "", worker: null, waiting: new Map(), last: 0 };
+function translateLabel(text, pressed = state.translate) {
+  $("captionTranslate").textContent = text;
+  $("captionTranslate").setAttribute("aria-pressed", pressed);
+  $("captionTranslate").hidden = false;
+}
+function stopLocal() {
+  local.worker?.terminate();
+  for (const resolve of local.waiting.values()) resolve(""); // 還在等的句子不再翻
+  local.waiting.clear();
+  Object.assign(local, { from: "", ask: "", worker: null });
+  if (local.needed) for (const from of Object.keys(LANGUAGES)) delete translators[from];
+}
+async function prepareLocal(from, clicked) {
+  if (!captions.ready || (local.worker && local.from === from)) return; // 先等字幕載好，兩個同時載入太吃記憶體
+  stopLocal();
+  local.from = from;
+  const saved = await caches.open(`captions-translate-${from}-20260522`).then((cache) => cache.keys()).then((keys) => keys.length === 4, () => false);
+  if (local.from !== from || local.worker || !captions.on) return;
+  if (!clicked && (!saved || localStorage.getItem(LOCAL_LOADING))) {
+    local.ask = from; // 第一次要下載，由使用者點「譯」才開始
+    translateLabel(saved ? "譯" : `譯 ${LOCAL_SIZE}`, false);
+    return;
+  }
+  translateLabel("譯…");
+  localStorage.setItem(LOCAL_LOADING, "1");
+  const worker = (local.worker = new Worker(`captions/translate.js${CAPTION_VERSION}`));
+  const { waiting } = local;
+  const fail = (message) => {
+    console.warn("翻譯無法使用", message);
+    localStorage.removeItem(LOCAL_LOADING);
+    if (local.worker !== worker) return;
+    stopLocal();
+    local.ask = from;
+    translateLabel("譯 再試", false);
+  };
+  worker.onerror = (event) => fail(event.message);
+  worker.onmessage = ({ data }) => {
+    if (data.type === "progress") translateLabel(`譯 ${data.percent}%`);
+    else if (data.type === "starting") translateLabel("譯…");
+    else if (data.type === "error") fail(data.message);
+    else if (data.type === "text") {
+      waiting.get(data.id)?.(data.text);
+      waiting.delete(data.id);
+    } else if (data.type === "ready") {
+      localStorage.removeItem(LOCAL_LOADING);
+      translateLabel("譯");
+      translators[from] = Promise.resolve({
+        translate: (text) =>
+          new Promise((resolve) => {
+            const id = ++local.last;
+            waiting.set(id, resolve);
+            worker.postMessage({ id, text });
+          }),
+      });
+      for (const line of captions.lines) if (!line.translated) translateLine(line); // 補翻已經出現的句子
+    }
+  };
+  worker.postMessage({ load: from });
+}
+const isEnglishStation = (s) => !["TW", "CN"].includes(countryOf(s)) && !/華語/.test(s.name);
+// 英文電台裡的中文字都是聽錯的，拿掉
+function cleanCaption(text) {
+  if (!isEnglishStation(currentStation()) || languageOf(text) === "en") return text;
+  const plain = text.replace(/[\u4e00-\u9fff]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase().replace(/\bi\b/g, "I");
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
 async function prepareTranslation() {
-  $("captionTranslate").hidden = !("Translator" in self);
   $("captionTranslate").setAttribute("aria-pressed", state.translate);
-  if (!state.translate || $("captionTranslate").hidden) return;
   // 先準備這一台的語言；同一組語言資料下載好之後，另一個方向不必再點按
-  const english = !["TW", "CN"].includes(countryOf(currentStation())) && !/華語/.test(currentStation().name);
-  const order = english ? ["en", "zh"] : ["zh", "en"];
-  const ready = [await makeTranslator(order[0]), await makeTranslator(order[1])];
-  $("captionTranslate").textContent = "譯";
-  if (!ready[0] && !ready[1] && translators[order[0]]) $("captionTranslate").hidden = true;
+  const order = isEnglishStation(currentStation()) ? ["en", "zh"] : ["zh", "en"];
+  if (!local.needed) {
+    $("captionTranslate").hidden = false;
+    if (!state.translate) return;
+    const ready = [await makeTranslator(order[0]), await makeTranslator(order[1])];
+    $("captionTranslate").textContent = "譯";
+    if (ready[0] || ready[1] || !translators[order[0]]) return;
+    local.needed = true; // 有這個功能但不能用
+  }
+  if (!captions.ready) $("captionTranslate").hidden = true;
+  else if (state.translate) await prepareLocal(order[0]);
+  else {
+    stopLocal();
+    translateLabel("譯");
+  }
 }
 let translating = false;
 // 一次翻一句；講到一半的句子只翻最新的內容
@@ -93,7 +171,7 @@ async function translatePartial() {
     const translated = await translator?.translate(done).catch(() => "");
     if (captions.partial === partial || captions.partial.text.startsWith(done)) captions.partial.translated = translated || "";
     renderCaptions();
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, local.needed ? 900 : 400));
   }
   translating = false;
 }
@@ -167,6 +245,7 @@ function syncCaptions() {
     captionUrl = s.url;
     clearCaptions();
     captions.worker?.postMessage("reset");
+    prepareTranslation(); // 換到另一種語言的電台
   }
   if (!captions.ready) return;
   if (captions.blocked.has(s.url)) {
@@ -208,11 +287,12 @@ function loadCaptions() {
     else if (data.type === "ready") {
       captions.ready = true;
       syncCaptions();
+      if (captions.on) prepareTranslation();
     } else if (data.type === "text" && captions.on && captions.source) {
       captionNote("");
-      const line = { text: data.text, translated: captions.partial.translated };
+      const line = { text: cleanCaption(data.text), translated: captions.partial.translated };
       captions.partial = data.final ? { text: "", translated: "" } : line;
-      if (data.final && data.text) {
+      if (data.final && line.text) {
         captions.lines = [...captions.lines, line].slice(-20);
         translateLine(line);
       } else {
@@ -247,13 +327,20 @@ async function openCaptions() {
 function closeCaptions() {
   captions.on = false;
   closeTap();
+  stopLocal();
   $("captionPanel").hidden = true;
   $("openCaptions").setAttribute("aria-pressed", "false");
 }
 $("openCaptions").onclick = () => (captions.on ? closeCaptions() : openCaptions());
 $("captionTranslate").onclick = () => {
+  if (local.ask) {
+    state.translate = true;
+    save();
+    prepareLocal(local.ask, true);
+    return;
+  }
   // 正在等使用者點按才能下載時，這一下是開始下載，不是關掉
-  if (!state.translate || translators.zh || translators.en) state.translate = !state.translate;
+  if (!state.translate || local.needed || translators.zh || translators.en) state.translate = !state.translate;
   save();
   prepareTranslation();
   renderCaptions();
