@@ -1,4 +1,4 @@
-name: 每日更新世界熱門 50
+name: 每日更新世界熱門 50 和 Podcast
 
 on:
   schedule:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [dashboard]
-    paths: [tools/update-top50.mjs, .github/workflows/top50.yml]
+    paths: [tools/update-top50.mjs, tools/update-podcasts.mjs, .github/workflows/top50.yml]
 
 permissions:
   contents: write
@@ -22,15 +22,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: dashboard
-      - run: node tools/update-top50.mjs
+      # 其中一個失敗時，另一個照樣更新
+      - id: podcasts
+        continue-on-error: true
+        run: node tools/update-podcasts.mjs
+      - id: top50
+        continue-on-error: true
+        run: node tools/update-top50.mjs
       - name: 有變動才提交並重新佈署
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add data/top50.json
+          git add data/top50.json data/podcasts.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update top 50 stations"
+          git commit -m "Update top 50 stations and podcasts"
           git push
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: 有更新失敗就標示出來
+        if: steps.podcasts.outcome == 'failure' || steps.top50.outcome == 'failure'
+        run: exit 1

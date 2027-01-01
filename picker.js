@@ -2,6 +2,8 @@
 
 const MINE_GROUP = "常用"; // 按過星號的電台
 const GLOBE_GROUP = "地球儀選台";
+const PODCAST_GROUP = "Podcast"; // 下一層是「Podcast/分類」，再下一層是「Podcast/分類/節目編號」，畫面由 podcast.js 產生
+const PODCAST_ICON = stroke('<circle cx="12" cy="10" r="2.200"/><path d="M10.300 14.500h3.400l-.7 6h-2zM8 14a5.500 5.500 0 1 1 8 0M5.700 16.700a9 9 0 1 1 12.600 0"/>');
 const GLOBE_ICON = stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.800 6 3.800 9s-.8 6-3.800 9c-3-3-3.800-6-3.800-9S9 6 12 3z"/>');
 let globe = null;
 let globeCountry = "";
@@ -60,12 +62,12 @@ function starFromList(s) {
   renderStations();
   [...$("stationList").querySelectorAll(".star")].find((b) => b.dataset.url === s.url)?.focus();
 }
-function groupCard(group, stations, current) {
+function groupCard(group, stations, current, shows = 0) {
   const card = el(
     "button",
     { type: "button", className: "group-card", onclick: () => showGroup(group) },
     group,
-    el("small", { textContent: `${stations.length} 台` }),
+    el("small", { textContent: `${stations.length} 台${shows ? `、${shows} 個 Podcast` : ""}` }),
   );
   if (stations.some((s) => s.url === current)) card.setAttribute("aria-current", "true");
   return card;
@@ -99,23 +101,27 @@ function renderStations() {
   const query = $("stationSearch").value.trim().toLowerCase();
   const current = currentStation().url;
   const groups = stationGroups();
-  if (!groups[openGroup] && openGroup !== GLOBE_GROUP) openGroup = "";
+  const onPodcast = openGroup.split("/")[0] === PODCAST_GROUP && !query;
+  if (!groups[openGroup] && openGroup !== GLOBE_GROUP && !onPodcast) openGroup = "";
   const onGlobe = openGroup === GLOBE_GROUP && !query;
   $("globeBox").hidden = !onGlobe;
   if (onGlobe) renderCountries();
   $("backToGroups").hidden = !openGroup || Boolean(query);
   $("addStation").hidden = $("backup").hidden = Boolean(openGroup || query);
   $("stationsTitle").textContent = query ? "搜尋結果" : openGroup || "選台";
+  $("backToGroups").textContent = `‹ ${openGroup.split("/").at(-2) || "全部分類"}`;
+  if (onPodcast) return renderPodcasts();
 
   if (!openGroup && !query) {
     const { [MINE_GROUP]: starred, ...otherGroups } = groups;
-    const starredCard = groupCard(MINE_GROUP, starred, current);
+    const starredCard = groupCard(MINE_GROUP, starred, current, state.shows.length);
     starredCard.classList.add("wide");
     starredCard.prepend(starIcon(true));
     $("stationList").className = "group-cards";
     $("stationList").replaceChildren(
       starredCard,
       el("button", { type: "button", className: "group-card wide", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
+      el("button", { type: "button", className: "group-card wide", onclick: openPodcasts }, svg(PODCAST_ICON), PODCAST_GROUP, el("small", { textContent: "兒童故事、新聞、科技" })),
       ...Object.entries(otherGroups).map(([group, list]) => groupCard(group, list, current)),
       ...(top50.updated
         ? [el("p", { className: "note", textContent: `各分類含世界熱門 50 台（Radio Browser 近一天點播數，${top50.updated} 更新並檢查過可播放）。` })]
@@ -123,6 +129,10 @@ function renderStations() {
     );
     return;
   }
+  // 收藏的節目和搜尋結果也列出 Podcast
+  const wantShows = query || (openGroup === MINE_GROUP && state.shows.length);
+  if (wantShows && !window.podcastCards) need("podcast.js").then(renderStations).catch(() => {});
+  const shows = (wantShows && window.podcastCards?.(query)) || [];
   const found = query
     ? byHabit(allStations()).filter((s) => `${s.name} ${s.group} ${placeOf(s)}`.toLowerCase().includes(query))
     : onGlobe
@@ -130,7 +140,7 @@ function renderStations() {
       : groups[openGroup];
   $("stationList").className = "station-cards";
   $("stationList").replaceChildren(
-    ...(found.length ? found.map((s) => stationCard(s, current)) : [el("p", { className: "empty", textContent: openGroup === MINE_GROUP && !query ? "還沒有常用電台。在任何電台旁邊按一下星號，就會出現在這裡。" : "找不到符合的電台。" })]),
+    ...(found.length || shows.length ? [...shows, ...found.map((s) => stationCard(s, current))] : [el("p", { className: "empty", textContent: openGroup === MINE_GROUP && !query ? "還沒有常用電台。在任何電台旁邊按一下星號，就會出現在這裡。" : "找不到符合的電台。" })]),
   );
 }
 function showGroup(group) {
@@ -139,7 +149,15 @@ function showGroup(group) {
   $("stationsDialog").scrollTop = 0;
   (group ? $("backToGroups") : $("stationList").firstChild).focus();
 }
-$("backToGroups").onclick = () => showGroup("");
+$("backToGroups").onclick = () => showGroup(openGroup.split("/").slice(0, -1).join("/"));
+async function openPodcasts() {
+  try {
+    await need("podcast.js");
+  } catch {
+    return alert("載入失敗，請檢查網路後再試一次。");
+  }
+  showGroup(PODCAST_GROUP);
+}
 function removeStation(station) {
   if (!confirm(`要刪除「${station.name}」嗎？`)) return;
   if (currentStation().url === station.url) {
@@ -218,7 +236,7 @@ const isStream = (v) => {
   }
 };
 const isStation = (s) =>
-  isObject(s) && isStream(s.url) && [s.name, s.area, s.group].every((v) => isText(v)) && (s.cc === undefined || /^[A-Z]{2}$/.test(s.cc)) && (s.city === undefined || isText(s.city));
+  isObject(s) && isStream(s.url) && [s.name, s.area, s.group].every((v) => isText(v)) && (s.cc === undefined || /^[A-Z]{2}$/.test(s.cc)) && (s.city === undefined || isText(s.city)) && (s.episode === undefined || (isObject(s.episode) && Number.isInteger(s.episode.show) && isText(s.episode.title) && isText(s.kind)));
 const isTown = (county, town) => isText(county) && Object.hasOwn(TOWNS, county) && TOWNS[county].some(([name]) => name === town);
 const isPoint = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 const keep = (test) => (list) => (Array.isArray(list) ? list.filter(test) : undefined);
@@ -237,6 +255,8 @@ const IMPORTS = {
   current: only((v) => v === null || isStation(v)),
   custom: keep((s) => isObject(s) && isText(s.name) && isStream(s.url)),
   stars: keepEntries(([url, s]) => isStation(s) && s.url === url),
+  shows: keep(Number.isInteger),
+  heard: keepEntries(([url, at]) => isStream(url) && Number.isInteger(at) && at > 0),
   plays: keepEntries(([url, count]) => isStream(url) && Number.isInteger(count) && count > 0),
   events: keep((e) => isObject(e) && isText(e.id) && isDate(e.date) && (e.time === "" || isTime(e.time)) && isText(e.text, 1000)),
   alarms: keep((a) => isObject(a) && isTime(a.time) && isFlag(a.on) && isText(a.text ?? "", 1000) && ["eagle", "frogs", "voice", "silent", undefined].includes(a.sound)),

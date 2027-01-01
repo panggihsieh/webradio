@@ -40,6 +40,8 @@ const state = {
   custom: [], // [{ name, url }]
   stars: {}, // 收藏：{ 網址: 電台資料 }
   plays: {}, // 收聽次數：{ 網址: 次數 }
+  shows: [], // 收藏的 Podcast 節目編號
+  heard: {}, // Podcast 聽到第幾秒：{ 網址: 秒數 }，聽完的不留
   events: [], // [{ id, date: "YYYY-MM-DD", time: "HH:MM" | "", text }]
   // text 是提醒文字；sound 是 eagle 大冠鷲、frogs 蛙鳴、voice 語音唸出、silent 靜音只顯示文字
   alarms: [
@@ -391,18 +393,31 @@ const customStations = () => state.custom.map((s) => ({ ...s, group: "我的電�
 // 所有不重複的電台；收藏或正在聽的電台就算掉出熱門名單也保留
 function allStations() {
   const kept = [...Object.values(state.stars), state.current]
-    .filter(Boolean)
+    .filter((s) => s && !s.episode)
     .map((s) => ({ ...s, group: OLD_GROUPS[s.group] || s.group }));
   const byUrl = new Map();
   for (const s of [...customStations(), ...STATIONS, ...top50.stations, ...kept]) if (!byUrl.has(s.url)) byUrl.set(s.url, s);
   return [...byUrl.values()];
 }
-const currentStation = () => allStations().find((s) => s.url === state.station) || STATIONS[0];
-const stationData = ({ name, url, area, group, cc, city, hls }) => ({ name, url, area, group, ...(cc && { cc }), ...(city && { city }), ...(hls && { hls }) });
+// Podcast 的一集也當成一個電台，多了 episode：{ show: 節目編號, title: 這一集的標題, seconds: 長度 }
+const currentStation = () =>
+  state.current?.episode && state.current.url === state.station ? state.current : allStations().find((s) => s.url === state.station) || STATIONS[0];
+const stationData = ({ name, url, area, group, cc, city, hls, kind, episode }) => ({
+  name,
+  url,
+  area,
+  group,
+  ...(cc && { cc }),
+  ...(city && { city }),
+  ...(hls && { hls }),
+  ...(episode && { kind, episode }),
+});
+const isStarred = (s) => (s.episode ? state.shows.includes(s.episode.show) : Boolean(state.stars[s.url]));
 function selectStation(url) {
   state.station = url;
   state.current = stationData(currentStation());
   save();
+  showSong(state.current.episode?.title || "");
 }
 
 // 模型只懂中文和英文；Newstalk 不開放網頁讀取聲音
@@ -422,7 +437,7 @@ function renderRadio() {
   $("radioMeta").textContent = `${s.group} · ${placeOf(s)} / ${text}`;
   $("stationArea").textContent = $("radioMeta").textContent;
   $("radioName").textContent = s.name;
-  const starred = Boolean(state.stars[s.url]);
+  const starred = isStarred(s);
   $("radioStar").setAttribute("aria-pressed", starred);
   $("radioStar").setAttribute("aria-label", `收藏 ${s.name}`);
   $("radioStar").title = starred ? "取消收藏" : "收藏";
@@ -437,6 +452,8 @@ function renderRadio() {
   }
   if (typeof captions !== "undefined") syncCaptions();
   else if (canCaption(s)) need("captions.js").catch(() => {}); // 有字幕的電台才載入，載入後會自己更新按鈕
+  if (window.syncPodcast) syncPodcast();
+  else if (s.episode) need("podcast.js").catch(() => {});
 }
 function setStatus(next) {
   status = next;
@@ -575,7 +592,7 @@ function showSong(text) {
   song = text;
   const line = $("radioSong");
   const inner = line.firstElementChild;
-  inner.textContent = text && `♪ ${text}`;
+  inner.textContent = text && (currentStation().episode ? text : `♪ ${text}`);
   line.title = text;
   line.hidden = !text;
   document.body.classList.toggle("has-song", Boolean(text));
@@ -606,7 +623,8 @@ function disconnect() {
   session++;
   clearTimeout(timer);
   clearTimeout(songTimer);
-  showSong("");
+  keepHeard();
+  showSong(currentStation().episode?.title || "");
   hls?.destroy();
   hls = null;
   audio.pause();
@@ -619,10 +637,24 @@ function stop() {
   sleepEnd = 0;
   setStatus("stopped");
 }
+// Podcast 停在哪裡要記住，最多記 60 集；快播完的就從頭開始
+let episodeUrl = ""; // 正在播的那一集
+function keepHeard() {
+  if (!episodeUrl || !audio.currentTime) return;
+  const { [episodeUrl]: _, ...others } = state.heard;
+  const left = audio.duration - audio.currentTime;
+  state.heard = Object.fromEntries([...Object.entries(others), ...(left < 15 ? [] : [[episodeUrl, Math.floor(audio.currentTime)]])].slice(-60));
+  save();
+}
+addEventListener("pagehide", keepHeard);
 async function connect() {
   disconnect();
   const id = session;
-  const { url, hls: isHls } = currentStation();
+  const { url, hls: isHls, episode } = currentStation();
+  episodeUrl = episode ? url : "";
+  audio.onloadedmetadata = () => {
+    if (id === session && state.heard[episodeUrl]) audio.currentTime = state.heard[episodeUrl]; // 從上次聽到的地方繼續
+  };
   // 字幕要讀取聲音，得用允許跨網站讀取的方式連線
   audio.crossOrigin = typeof captions !== "undefined" && captions.on && captions.ready && !captions.feeds && !captions.blocked.has(url) ? "anonymous" : null;
   setStatus("loading");
@@ -631,13 +663,13 @@ async function connect() {
     if (id !== session) return;
     clearTimeout(timer);
     retries = 0;
-    if (countPlay) {
+    if (countPlay && !episode) {
       countPlay = false;
       state.plays[url] = (state.plays[url] || 0) + 1;
       save();
     }
     setStatus("playing");
-    if (songSession !== id) {
+    if (songSession !== id && !episode) {
       songSession = id;
       pollSong(id);
     }
@@ -648,7 +680,14 @@ async function connect() {
     timer = setTimeout(() => fail(id), CONNECT_TIMEOUT);
     setStatus("loading");
   };
-  audio.onerror = audio.onended = () => fail(id);
+  audio.onerror = () => fail(id);
+  audio.onended = () => {
+    if (!episode) return fail(id);
+    if (id !== session) return;
+    keepHeard();
+    episodeUrl = "";
+    if (!window.stepEpisode?.(1)) stop(); // 播完接著播下一集
+  };
   try {
     if (isHls || /\.m3u8($|\?)/i.test(url)) {
       const Hls = await loadHls().catch(() => null);
@@ -692,6 +731,7 @@ function start(url) {
   connect();
 }
 function step(offset) {
+  if (currentStation().episode) return window.stepEpisode?.(offset);
   needTop50();
   const list = allStations();
   const at = list.findIndex((s) => s.url === currentStation().url);
@@ -804,7 +844,8 @@ $("bars").append(
 const STAR_PATH = '<path d="M12 3.200l2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 17l-5.400 2.900 1.100-6.100L3.200 9.600l6.100-.8z"';
 const starIcon = (starred) => svg(starred ? `${STAR_PATH}/>` : stroke(`${STAR_PATH}/>`));
 function toggleStar(s) {
-  if (state.stars[s.url]) delete state.stars[s.url];
+  if (s.episode) state.shows = isStarred(s) ? state.shows.filter((id) => id !== s.episode.show) : [...state.shows, s.episode.show];
+  else if (state.stars[s.url]) delete state.stars[s.url];
   else state.stars[s.url] = stationData(s);
   save();
   renderRadio();
@@ -1449,6 +1490,7 @@ applyTheme();
 renderTitle();
 renderVolume();
 renderRadio();
+showSong(currentStation().episode?.title || "");
 renderPlace();
 renderAlarmButton();
 renderTimer();
