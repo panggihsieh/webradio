@@ -5,6 +5,9 @@ const GLOBE_GROUP = "地球儀選台";
 const PODCAST_GROUP = "Podcast"; // 下一層是「Podcast/分類」，再下一層是「Podcast/分類/節目編號」，畫面由 podcast.js 產生
 const PODCAST_ICON = stroke('<circle cx="12" cy="10" r="2.200"/><path d="M10.300 14.500h3.400l-.7 6h-2zM8 14a5.500 5.500 0 1 1 8 0M5.700 16.700a9 9 0 1 1 12.600 0"/>');
 const GLOBE_ICON = stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.800 6 3.800 9s-.8 6-3.800 9c-3-3-3.800-6-3.800-9S9 6 12 3z"/>');
+const ADD_ICON = stroke('<path d="M5.500 7.500L14 3.500M13 7.500H3v13h18v-7"/><circle cx="8.500" cy="14" r="2.800"/><path d="M14.500 17h3M18.500 3v8M14.500 7h8"/>');
+const MOVE_ICON = stroke('<path d="M8 15V3.500M4.500 7L8 3.500 11.500 7M16 3.500V15M12.500 11.500L16 15l3.500-3.500M3 16v4.500h18V16"/>');
+document.querySelectorAll(".station-tools summary").forEach((title, i) => title.prepend(svg([ADD_ICON, MOVE_ICON][i])));
 let globe = null;
 let globeCountry = "";
 function stationCountries() {
@@ -119,7 +122,6 @@ function renderStations() {
     starredCard.prepend(starIcon(true));
     $("stationList").className = "group-cards";
     $("stationList").replaceChildren(
-      jogCard(el("div")),
       starredCard,
       el("button", { type: "button", className: "group-card wide", onclick: openGlobe }, svg(GLOBE_ICON), GLOBE_GROUP),
       el("button", { type: "button", className: "group-card wide", onclick: openPodcasts }, svg(PODCAST_ICON), PODCAST_GROUP, el("small", { textContent: "兒童故事、新聞、科技" })),
@@ -128,7 +130,6 @@ function renderStations() {
         ? [el("p", { className: "note", textContent: `各分類含世界熱門 50 台（Radio Browser 近一天點播數，${top50.updated} 更新並檢查過可播放）。` })]
         : []),
     );
-    renderJogCard();
     return;
   }
   // 收藏的節目和搜尋結果也列出 Podcast
@@ -270,7 +271,7 @@ const IMPORTS = {
   jogVolume: only(isPercent),
   jogKid: only((v) => Object.hasOwn(JOG_KIDS, v)),
   jogRatio: only((v) => JOG_RATIOS.includes(v)),
-  jogDay: only((v) => v === null || (isObject(v) && isDate(v.date) && Number.isInteger(v.ms) && v.ms >= 0)),
+  jogDay: only((v) => v === null || (isObject(v) && isDate(v.date) && Number.isInteger(v.ms) && v.ms >= 0 && (v.squats === undefined || (Number.isInteger(v.squats) && v.squats >= 0)))),
   sleep: only((v) => v === 0 || SLEEP_TIMES.includes(v)),
   mood: only((v) => v === null || (isObject(v) && isDate(v.date) && MOODS.some(([id]) => id === v.id))),
 };

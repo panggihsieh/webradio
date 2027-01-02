@@ -9,6 +9,8 @@ const HEADERS = { Origin: ORIGIN, Referer: `${ORIGIN}/`, "User-Agent": "Mozilla/
 const SOUNDON = (id) => `https://feeds.soundon.fm/podcasts/${id}.xml`;
 const FIRSTORY = (id) => `https://feed.firstory.me/rss/user/${id}`;
 // [Apple Podcasts 編號, 名稱, 國家, 城市, RSS]。城市是製作單位的所在地，不確定的留空，地圖就只標國家
+// 兒童和學生聽的排在各類最前面，並列在 KIDS，網頁才會把它們排在收藏的節目之前
+const KIDS = [6809370554, 1636822889];
 const SHOWS = {
   兒童故事: [
     [1535319502, "從前從前（童話）", "TW", "", FIRSTORY("ckg2mhkljssl708756xu1zvcy")],
@@ -23,24 +25,24 @@ const SHOWS = {
     [1528196420, "聽故事學英文", "TW", "", FIRSTORY("ckmhws7ybbkfv0822cjr5wbb4")],
   ],
   新聞: [
+    [6809370554, "小朋友日報", "TW", "", "https://go.bigv.com.tw/kids/podcast.xml"],
+    [1636822889, "兒童世界報報", "TW", "", FIRSTORY("cl64nlc3v02jb01uhbqr0d15i")],
     [1519821634, "公視每日新聞", "TW", "台北市", "https://anchor.fm/s/27b2c13c/podcast/rss"],
     [1812343530, "10分鐘早報", "TW", "台北市", SOUNDON("5122cf56-9e52-4fef-8258-e168e1e2694b")],
     [1486227803, "聽天下", "TW", "台北市", SOUNDON("e0baca98-490d-4f44-83c9-32f8ec8eec45")],
     [1469553043, "轉角國際新聞", "TW", "新北市", SOUNDON("4f4a009b-d95b-4590-85cf-d5e050ead84e")],
     [1525816185, "報導者 The Real Story", "TW", "台北市", SOUNDON("c1f1f3c9-8d28-42ad-9f1c-908018b8d9fc")],
-    [6809370554, "小朋友日報", "TW", "", "https://go.bigv.com.tw/kids/podcast.xml"],
-    [1636822889, "兒童世界報報", "TW", "", FIRSTORY("cl64nlc3v02jb01uhbqr0d15i")],
     [135067274, "BBC Global News Podcast", "GB", "倫敦", "https://podcasts.files.bbci.co.uk/p02nq0gn.rss"],
     [121493675, "NPR News Now", "US", "華盛頓", "https://feeds.npr.org/500005/podcast.xml"],
     [1436719991, "CNN 5 Things", "US", "亞特蘭大", "https://feeds.megaphone.fm/WMHY2007701094"],
   ],
   科技: [
+    [1759121093, "科學有媒有", "TW", "台北市", FIRSTORY("clwg3zf99000v01xq97zh7ce5")],
     [1473264362, "科技報橘", "TW", "台北市", SOUNDON("ead686e9-4513-4217-beb5-5fa4d215860d")],
     [1694416730, "數位時代 6 in 5", "TW", "台北市", "https://feeds.transistor.fm/6-in-5"],
     [1551454520, "塞掐 Side Chat", "TW", "台北市", FIRSTORY("ckl0kzp5fjbtm0866t1z8gsme")],
     [1617205087, "科技聽IC", "TW", "新竹市", "https://www.ic975.com/feed/technologynews/"],
     [1619070311, "科技咖", "TW", "新竹市", "https://www.ic975.com/feed/hitech/"],
-    [1759121093, "科學有媒有", "TW", "台北市", FIRSTORY("clwg3zf99000v01xq97zh7ce5")],
     [1702409419, "科技浪 Tech.wav", "TW", "", FIRSTORY("cm3o5681s06e801v3fxpjehwb")],
     [1817340034, "AI懶人報", "TW", "", SOUNDON("ca974d36-6fcc-46fc-a339-ba7ed8902c80")],
     [470624027, "TED Tech", "US", "紐約", "https://feeds.acast.com/public/shows/67585c62102e6d4448d44969"],
@@ -95,7 +97,7 @@ async function checkSound(url) {
 
 const before = await readFile(FILE, "utf8").then(JSON.parse, () => ({ shows: [] }));
 async function readShow(kind, [id, name, cc, city, feed]) {
-  const show = { id, name, kind, cc, ...(city && { city }) };
+  const show = { id, name, kind, cc, ...(city && { city }), ...(KIDS.includes(id) && { kids: true }) };
   const old = before.shows.find((s) => s.id === id)?.episodes || [];
   const known = new Map(old.map((episode) => [episode.url, episode]));
   try {

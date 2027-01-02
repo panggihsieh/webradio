@@ -1,4 +1,4 @@
-/* 超慢跑：固定每分鐘 180 步。點鬧鐘裡的字卡才載入 */
+/* 超慢跑：固定每分鐘 180 步。點首頁的慢跑圖示才載入 */
 
 const JOG_TIMES = [20, 30, 40, 60];
 const JOG_CYCLE = 2 / 3; // 左右各一步的秒數，180 步／分
@@ -79,7 +79,7 @@ function countDay() {
   const now = new Date();
   const date = dateKey(now);
   const same = state.jogDay?.date === date;
-  state.jogDay = { date, ms: Math.round(same ? state.jogDay.ms + added : Math.min(added, now - new Date(now).setHours(0, 0, 0, 0))) };
+  state.jogDay = { ...(same && state.jogDay), date, ms: Math.round(same ? state.jogDay.ms + added : Math.min(added, now - new Date(now).setHours(0, 0, 0, 0))) };
   if (jogging && Date.now() - dayStored < 15000) return;
   dayStored = Date.now();
   saveOnly("jogDay");
@@ -97,7 +97,7 @@ function renderJog() {
     button.setAttribute("aria-pressed", Number(button.dataset.minutes) === state.jog);
     button.disabled = Number(button.dataset.minutes) * JOG_MINUTE <= done; // 已經跑超過的時間不能選
   }
-  window.renderJogCard?.();
+  renderClimb();
   renderJogButton();
 }
 function setJogging(on) {
@@ -117,15 +117,17 @@ function setJogging(on) {
   updateWakeLock();
 }
 function checkJog() {
+  const hours = jogHours();
   countDay();
   if (jogLeft() > 0) {
+    if (jogHours() > hours && squatsDue() > 0) saySquat();
     if (beat.ctx.state !== "running") beat.ctx.resume(); // 接完電話或從背景回來
     return renderJog();
   }
   if (beat.source) stopBeat();
   if (ringing && !trying) return renderJog(); // 等鬧鐘響完再通知
   resetJog();
-  ring("時間到", { text: `超慢跑 ${state.jog} 分鐘完成！喝口水，再慢慢走一走。`, sound: state.timerSound });
+  ring("時間到", { text: `超慢跑 ${state.jog} 分鐘完成！${squatsDue() > 0 ? `記得深蹲 ${SQUATS} 次，再` : ""}喝口水，${squatsDue() > 0 ? "" : "再"}慢慢走一走。`, sound: state.timerSound });
 }
 function resetJog() {
   setJogging(false);
@@ -256,6 +258,105 @@ function animateKid() {
   $("jogBeat").dataset.foot = phase < 0.5 ? "right" : "left";
   requestAnimationFrame(animateKid);
 }
+
+/* ---------- 最上方的字卡：今天跑了多久和爬山。累計跑滿 2 小時就登頂，位置由 dialogs.css 依 --up 放 ---------- */
+// 圖示是 12 格的連續圖，由 dialogs.css 一格一格移動；不用重畫，所以幾乎不花運算。一圈左右各一步，遠側的手腳晚半圈
+// 超慢跑的姿勢：身體挺直、小步伐、腳落在身體下方、前腳掌先著地、膝蓋一直微彎、手肘約 90 度小幅擺動
+function jogRunner() {
+  const line = (points) => `<path d="M${points.map((p) => p.map((n) => n.toFixed(2)).join(" ")).join("L")}"/>`;
+  const wave = (turn) => Math.cos(2 * Math.PI * turn);
+  const limbs = (phase, hip) => {
+    const swing = Math.max(0, phase * 2 - 1); // 前半圈踩地，後半圈抬腳往前
+    const lift = Math.sin(Math.PI * swing);
+    const toe = [swing ? 10.1 + 5 * (0.5 - 0.5 * wave(swing / 2)) : 15.1 - 10 * phase, 22 - 1.8 * lift];
+    const pitch = swing ? 0.95 - 0.6 * swing : 0.35 + Math.max(0, phase - 0.25) * 2.4; // 腳跟抬多高
+    const ankle = [toe[0] - 2 * Math.cos(pitch), toe[1] - 2 * Math.sin(pitch)];
+    const [dx, dy] = [ankle[0] - 11.4, ankle[1] - hip];
+    const bend = Math.sqrt(Math.max(0, 4.25 ** 2 / (dx * dx + dy * dy) - 0.25)); // 大腿和小腿一樣長，膝蓋朝前
+    const knee = [11.4 + dx / 2 + dy * bend, hip + dy / 2 - dx * bend];
+    const arm = 0.55 + 0.5 * wave(phase); // 手和同側的腳相反
+    const shoulder = [11.9, hip - 5.6];
+    const elbow = [shoulder[0] - 3.3 * Math.sin(arm), shoulder[1] + 3.3 * Math.cos(arm)];
+    return line([[11.4, hip], knee, ankle, toe]) + line([shoulder, elbow, [elbow[0] + 3.4 * Math.cos(arm - 0.75), elbow[1] + 3.4 * Math.sin(arm - 0.75)]]);
+  };
+  const frames = Array.from({ length: 12 }, (_, i) => {
+    const hip = 13.5 + 0.25 * wave((i - 2) / 6); // 踩穩時最低，換腳時最高
+    return `<svg x="${i * 24}" width="24" height="24"><path stroke-width="1.2" stroke-dasharray="2 3" stroke-dashoffset="${(i * 5) / 6}" d="M1 23.2h22"/><g stroke-width="1.4"><g opacity=".5">${limbs(((i + 6) % 12) / 12, hip)}</g><path stroke-width="2.2" d="M11.8 ${hip - 5.5}L11.4 ${hip - 0.2}"/><circle cx="12.6" cy="${hip - 9.9}" r="2.3" fill="currentColor" stroke="none"/>${limbs(i / 12, hip)}</g></svg>`;
+  });
+  const strip = svg(stroke(frames.join("")));
+  strip.setAttribute("viewBox", "0 0 288 24");
+  return el("span", { className: "runner" }, strip);
+}
+const PEAK = 2 * 60 * JOG_MINUTE;
+const jogToday = () => (state.jogDay?.date === dateKey(new Date()) ? state.jogDay.ms : 0);
+const hoursText = (ms) => `${Math.floor(ms / 3600000)} 小時 ${Math.floor(ms / 60000) % 60} 分`;
+{
+  const hill = svg(stroke('<g opacity=".45"><path d="M64 60L88 34l14 26"/></g><path d="M1 60h102M12 60L64 26h18L97 60"/><path d="M43 40l8 4 6-5 7 6 8-6 8 5 9-3"/><path d="M79 26V-25"/>'));
+  hill.setAttribute("viewBox", "0 -26 104 88");
+  // 旗面寫跑滿 2 小時一共幾步。旗子自成一層，飄動時不用重畫
+  const flag = svg(stroke('<path d="M74 3C62-1 56 7 42 4S20 1 3 5L5 22C18 18 30 21 42 22S62 18 74 21z"/><text x="40" y="17" text-anchor="middle"></text>'));
+  flag.setAttribute("viewBox", "0 0 74 24");
+  flag.setAttribute("class", "flag");
+  flag.querySelector("text").textContent = `${Math.round((PEAK / 1000 / JOG_CYCLE) * 2).toLocaleString("en-US")} 步`;
+  const card = $("jogClimb").firstElementChild;
+  card.prepend(jogRunner());
+  card.append(el("span", { className: "peak" }, hill, flag, el("span", { className: "climber" }, jogRunner())));
+}
+function renderClimb() {
+  const today = jogToday();
+  const top = today >= PEAK;
+  const climb = $("jogClimb");
+  $("jogTotal").textContent = `今天 ${hoursText(today)}${top ? "，登頂！" : ""}`;
+  $("jogAgain").hidden = today < 1000;
+  renderSquat();
+  climb.classList.toggle("on", jogging);
+  climb.classList.toggle("summit", top);
+  climb.style.setProperty("--up", Math.min(1, today / PEAK).toFixed(3));
+}
+// 山腳下的深蹲提醒：今天每累計跑滿 1 小時做 1 回。該做的時候閃爍，點一下表示做到了，記 1 回
+const SQUATS = 20;
+const HOUR_STEPS = Math.round((3600 / JOG_CYCLE) * 2);
+const jogHours = () => Math.floor(jogToday() / 3600000);
+const squatsToday = () => (state.jogDay?.date === dateKey(new Date()) && state.jogDay.squats) || 0;
+const squatsDue = () => jogHours() - squatsToday();
+function renderSquat() {
+  const due = squatsDue();
+  const done = squatsToday();
+  const steps = (Math.max(1, jogHours()) * HOUR_STEPS).toLocaleString("en-US");
+  const [title, note] = $("jogSquat").querySelectorAll("b, small");
+  title.textContent = due > 0 ? `超過 ${steps} 步了，深蹲 ${SQUATS} 次！` : `每 ${HOUR_STEPS.toLocaleString("en-US")} 步（1 小時）深蹲 ${SQUATS} 次`;
+  note.textContent = [done && `今天已做 ${done} 回`, due > 1 && `還有 ${due} 回`, due > 0 && "做到了就點一下"].filter(Boolean).join("，");
+  $("jogSquat").classList.toggle("due", due > 0);
+  $("jogSquat").setAttribute("aria-disabled", due <= 0);
+}
+$("jogSquat").onclick = () => {
+  if (squatsDue() <= 0) return;
+  state.jogDay = { ...state.jogDay, squats: squatsToday() + 1 };
+  saveOnly("jogDay");
+  renderSquat();
+  $("squatSay").textContent = $("jogSquat").querySelector("small").textContent;
+};
+// 跑到一半滿 1 小時，視窗可能沒開著，所以唸一次；沒有中文語音就只閃爍
+function saySquat() {
+  const text = `已經跑滿 ${jogHours()} 小時，記得深蹲 ${SQUATS} 次`;
+  $("squatSay").textContent = text;
+  const voice = chineseVoice();
+  if (!voice || ringing) return;
+  const line = new SpeechSynthesisUtterance(text);
+  line.voice = voice;
+  line.lang = voice.lang;
+  line.volume = state.alarmVolume / 100;
+  speechSynthesis.speak(line);
+}
+// 今天的累計歸零，從山腳重新爬；正在跑的倒數不受影響
+$("jogAgain").onclick = () => {
+  if (!confirm(`今天已經跑了 ${hoursText(jogToday())}。\n要歸零，從山腳重新計算嗎？清除後無法復原。`)) return;
+  countDay(); // 先把跑到現在的都算完，之後才從零開始
+  state.jogDay = { date: dateKey(new Date()), ms: 0 };
+  saveOnly("jogDay");
+  renderClimb();
+  $("jogGo").focus(); // 這個鍵歸零後會收起來
+};
 
 /* ---------- 視窗 ---------- */
 // 小男生、小女生畫在同一張圖裡，由 dialogs.css 依 data-kid 顯示

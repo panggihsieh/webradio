@@ -58,7 +58,7 @@ const state = {
   jogVolume: 60, // 節拍平常的音量
   jogKid: "boy", // 動畫人物：boy 小男生、girl 小女生
   jogRatio: 60, // 電台播放時，節拍降到平常的幾 %
-  jogDay: null, // 今天超慢跑了多久 { date: "YYYY-MM-DD", ms }，隔天重新算
+  jogDay: null, // 今天超慢跑了多久 { date: "YYYY-MM-DD", ms, squats: 深蹲做了幾回 }，隔天重新算
   sleep: 30, // 播放幾分鐘後自動停止；0 是一直播
   mood: null, // 今日心情 { date: "YYYY-MM-DD", id }
   timer: null, // 倒數中是 { end: 結束時刻 }；暫停是 { left: 剩餘毫秒 }，還沒開始則多一個 ready
@@ -99,7 +99,7 @@ addEventListener("storage", ({ key, newValue }) => {
   const { heard, jogDay } = JSON.parse(newValue);
   if (heard) state.heard = heard;
   if (jogDay && (!jogging || !jogDay.ms)) state.jogDay = jogDay; // 正在跑的分頁自己會累計，只接受別頁按了重新計算
-  window.renderJogCard?.();
+  window.renderClimb?.();
 });
 
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
@@ -319,7 +319,7 @@ function openWith(id, files, open) {
 }
 const PLACE_FILES = ["data/countries.js", "place.js"];
 openWith("openSolar", ["orbit.js"], () => openSolar());
-openWith("openStations", [...PLACE_FILES, "jogcard.js", "picker.js"], () => openPicker());
+openWith("openStations", [...PLACE_FILES, "picker.js"], () => openPicker());
 openWith("openJogging", ["jog.js"], () => openJog());
 openWith("openMap", ["places.js"], () => openPlaces());
 
@@ -1357,13 +1357,6 @@ function alarmForm(alarm, i) {
   return el("div", {}, time, sound, text, test);
 }
 function renderAlarms() {
-  // 超慢跑的字卡另外載入，載不到也不影響鬧鐘
-  need("jogcard.js")
-    .then(() => {
-      if (!$("openJog").firstChild) jogCard($("openJog"));
-      renderJogCard();
-    })
-    .catch(() => {});
   if (!$("trySounds").firstChild) $("trySounds").append(...soundRows((id, name) => tryButton(name, () => id)));
   renderAlarmCards();
   $("alarmForms").replaceChildren(...state.alarms.map(alarmForm));
@@ -1372,7 +1365,6 @@ function renderAlarms() {
   $("alarmVolumeText").textContent = `${state.alarmVolume}%`;
   $("keepAwake").checked = state.keepAwake;
 }
-$("openAlarms").addEventListener("pointerenter", () => need("jogcard.js").catch(() => {}), { once: true });
 $("openAlarms").onclick = () => {
   renderAlarms();
   $("alarmsDialog").showModal();

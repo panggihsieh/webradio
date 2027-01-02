@@ -131,7 +131,8 @@ function renderPodcasts() {
   list.className = show ? "station-cards episodes" : "station-cards";
   if (show) return list.replaceChildren(...show.episodes.map((episode) => episodeCard(show, episode)));
   const shows = podcasts.shows.filter((s) => s.kind === kind);
-  list.replaceChildren(...shows.filter((s) => state.shows.includes(s.id)).map(showCard), ...shows.filter((s) => !state.shows.includes(s.id)).map(showCard)); // 收藏的排前面
+  const rank = (s) => (s.kids ? 2 : 0) + state.shows.includes(s.id);
+  list.replaceChildren(...shows.sort((a, b) => rank(b) - rank(a)).map(showCard)); // 兒童和學生聽的最前面，再來是收藏的
 }
 // 「常用」裡收藏的節目，或符合搜尋文字的節目
 function podcastCards(query) {
