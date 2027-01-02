@@ -57,7 +57,7 @@ dialog input, dialog select, dialog textarea {
 .alarm-card[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .alarm-card span { max-width: 100%; overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
 .alarm-forms { display: grid; gap: 14px; }
-.jog-climb { --s: 1px; margin-bottom: 14px; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; }
+.jog-climb { --s: 1px; flex: none; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; }
 .jog-today { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 14px; width: 100%; padding: 10px 16px; }
 #jogAgain { width: 100%; min-height: 44px; border-top: 1px solid currentColor; font-size: 15px; text-decoration: underline; }
 #jogAgain[hidden] { display: none; }
@@ -101,31 +101,55 @@ span.runner > svg { display: block; width: 672px; height: 56px; will-change: tra
 #jogSquat.due { background: var(--accent); color: var(--accent-ink); font-weight: 700; animation: squat-blink 1s ease-in-out infinite; }
 @keyframes squat-blink { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #jogSquat.due { animation: none; } }
+@media (max-height: 880px) { #jogDialog .dlg-head { padding: 7px 0 3px; } #jogDialog .dlg-head .box { min-height: 44px; } #jogDialog { padding-bottom: 10px; } }
+@media (max-width: 370px) { #jogTimes button { font-size: 15px; } #jogSquat { gap: 6px; padding-inline: 8px; } #jogSquat :is(b, small) { font-size: 13.5px; } }
+@media (max-height: 800px) { .jog-today { padding-block: 5px; } #jogSquat { min-height: 38px; padding-block: 2px; } #jogAgain { min-height: 34px; } }
 :is(#jogSquat, #jogAgain):focus-visible { outline-offset: -4px; }
-#jogDialog { --skin: #ffffff; --skin-far: #e2e2e2; --shirt: #8f8f8f; --stripe: #ffffff; --shorts: #1c1c1c; --hair: #1c1c1c; --band: #ffffff; --sock: #ffffff; --shoe: #ffffff; --blush: #d8d8d8; width: min(480px, calc(100vw - 24px)); }
+#jogDialog { --skin: #ffffff; --skin-far: #e2e2e2; --shirt: #8f8f8f; --stripe: #ffffff; --shorts: #1c1c1c; --hair: #1c1c1c; --band: #ffffff; --sock: #ffffff; --shoe: #ffffff; --blush: #d8d8d8; width: min(480px, calc(100vw - 24px)); height: min(960px, 100dvh - 16px); max-height: none; }
+/* 一頁看完：人物用剩下的高度，其他跟著螢幕高度縮小。寬的畫面分兩欄，左邊目標和人物，右邊時間和按鈕 */
+#jogDialog[open] { display: flex; flex-direction: column; }
+#jogDialog .dlg-head { flex: none; margin-bottom: clamp(4px, 1.2dvh, 12px); }
+.jog-body { --gap: clamp(6px, 1.3dvh, 14px); display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--gap); }
+.jog-side, .jog-main { display: contents; }
+@media (min-width: 720px) {
+  #jogDialog { width: min(920px, calc(100vw - 24px)); height: min(680px, 100dvh - 16px); }
+  .jog-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .jog-side, .jog-main { display: flex; flex-direction: column; gap: var(--gap); }
+  .jog-main { justify-content: space-between; }
+}
 [data-theme="scifi"] #jogDialog { --skin: #f6cfae; --skin-far: #cfa384; --shirt: #ff5cc8; --stripe: #ffffff; --shorts: #3f5fe0; --hair: #2b1c33; --band: #22e6ff; --sock: #ffffff; --shoe: #ffffff; --blush: #f09a90; }
 [data-theme="night"] #jogDialog { --skin: #2b2620; --skin-far: #1c1915; --shirt: #4f483e; --stripe: #14110e; --shorts: #14110e; --hair: #14110e; --band: #82786a; --sock: #4f483e; --shoe: #4f483e; --blush: #4a3a32; }
-.jog-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; }
-/* 螢幕矮的時候人物縮小，「開始」才不用往下捲 */
-#jogKid svg { display: block; width: min(260px, 60vw, max(120px, 100dvh - 660px)); }
+.jog-stage { position: relative; flex: 1 1 96px; min-height: 96px; }
+#jogKid { position: absolute; inset: 0; }
+#jogKid svg { display: block; width: 100%; height: 100%; }
 #jogBeat { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; padding: 0 2%; pointer-events: none; }
 #jogBeat span { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--accent); border-radius: 50%; font-weight: 700; }
 #jogBeat[data-foot="left"] :first-child, #jogBeat[data-foot="right"] :last-child { background: var(--accent); color: var(--accent-ink); }
-#jogLeft { padding: 4px 0 10px; text-align: center; font-size: clamp(48px, 15vw, 84px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
+#jogLeft { text-align: center; font-size: clamp(40px, min(15vw, 9dvh), 84px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
 #jogKid[data-kid="boy"] [data-for="girl"], #jogKid[data-kid="girl"] [data-for="boy"] { display: none; }
 #jogKid[data-kid="girl"] { --shirt: #c9c9c9; --stripe: #1c1c1c; }
 [data-theme="scifi"] #jogKid[data-kid="girl"] { --shirt: #ffc247; --stripe: #ffffff; --shorts: #8a4fe0; --hair: #5b2f22; --band: #ff5cc8; }
 [data-theme="night"] #jogKid[data-kid="girl"] { --shirt: #6b6255; --stripe: #14110e; }
 #jogKids { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; pointer-events: none; }
 #jogKids .box { min-height: 44px; padding: 0 8px; font-size: clamp(14px, 4.2vw, 18px); pointer-events: auto; }
-@media (max-width: 360px) { .jog-stage { padding-top: 42px; } }
 #jogKids [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .timer-add.jog-times { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#jogTimes button { gap: 2px; padding: clamp(3px, .9dvh, 12px) 2px; line-height: 1.3; }
+#jogTimes svg { width: clamp(22px, 5dvh, 52px); height: clamp(22px, 5dvh, 52px); }
+#jogDialog .timer-actions { margin: 0; }
+#jogGo { min-height: clamp(46px, 8dvh, 60px); }
 #jogTimes [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .jog-times :disabled { opacity: .35; cursor: default; }
-.jog-volume { display: grid; gap: 8px; margin-bottom: 12px; }
-.jog-volume > div { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 10px; }
-.jog-volume .box { min-height: 46px; padding: 0; }
+.jog-volume { display: grid; gap: clamp(4px, 1dvh, 8px); }
+.jog-volume > div { display: grid; grid-template-columns: auto 46px minmax(0, 1fr) 46px; align-items: center; gap: 8px; }
+.jog-volume label { min-width: 7.2em; }
+@media (max-width: 370px) { .jog-volume > div { grid-template-columns: 46px minmax(0, 1fr) 46px; } .jog-volume label { grid-column: 1 / -1; } }
+.jog-volume .box { min-height: clamp(40px, 6dvh, 46px); padding: 0; }
+.jog-foot { display: flex; align-items: flex-start; gap: 10px; }
+.jog-foot details { flex: 1; min-width: 0; }
+.jog-foot summary { padding: 10px 0; font-size: 16px; line-height: 24px; }
+#jogReset { flex: none; min-width: 96px; min-height: 44px; }
+#jogReset[aria-disabled="true"] { opacity: .4; cursor: default; }
 #jogQuieter, #jogLouder { font-size: 24px; }
 #jogVolume { width: 100%; padding: 0; border: 0; accent-color: var(--accent); }
 .jog-volume #jogRatios { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
