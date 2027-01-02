@@ -6,8 +6,8 @@
     {"name":"SWR3","group":"流行熱門","area":"德國","cc":"DE","url":"https://liveradio.swr.de/sw282p3/swr3/play.mp3"},
     {"name":"DamarTurk FM","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://live.radyositesihazir.com:10997/stream?type=http&nocache=99881"},
     {"name":"Pulse 102.7 FM (The Hits)","group":"流行熱門","area":"美國","cc":"US","url":"https://a10.asurahosting.com:7100/radio.mp3"},
-    {"name":"Fox News Radio","group":"新聞與交通","area":"美國","cc":"US","url":"https://live.amperwave.net/direct/foxnewsradio-foxnewsradioaac-imc?source=fnr.web"},
     {"name":"RTL","group":"世界綜合","area":"法國","cc":"FR","url":"https://live.m6radio.quortex.io/webM89Hc99XApzgfhXNX8ASN5/grouprtl/national/short/audio-64000/index.m3u8","hls":true},
+    {"name":"Fox News Radio","group":"新聞與交通","area":"美國","cc":"US","url":"https://live.amperwave.net/direct/foxnewsradio-foxnewsradioaac-imc?source=fnr.web"},
     {"name":"Classic Vinyl HD","group":"爵士與輕鬆","area":"美國","cc":"US","url":"https://icecast.walmradio.com:8443/classic"},
     {"name":"JOY TÜRK TURKEY","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC?/"},
     {"name":"BBC World Service","group":"新聞與交通","area":"英國","cc":"GB","url":"https://stream.live.vc.bbcmedia.co.uk/bbc_world_service"},
@@ -25,9 +25,9 @@
     {"name":"RMC Info Talk Sport","group":"新聞與交通","area":"法國","cc":"FR","url":"https://audio.bfmtv.com/rmcradio_128.mp3?aw_0_1st.playerId=RMC_audio_web&aggregator=RMC_audio_web"},
     {"name":"1LIVE","group":"流行熱門","area":"德國","cc":"DE","url":"https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3"},
     {"name":"Chillhouse Live","group":"爵士與輕鬆","area":"德國","cc":"DE","url":"https://stream.chillhouse-live.com/live"},
-    {"name":"KRAL FM","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8","hls":true},
     {"name":"Bayern 3","group":"流行熱門","area":"德國","cc":"DE","url":"https://dispatcher.rndfnk.com/br/br3/live/mp3/mid"},
     {"name":"# RdMix Classic Rock 70s 80s 90s","group":"搖滾與懷舊","area":"加拿大","cc":"CA","url":"https://cast1.torontocast.com:4610/stream"},
+    {"name":"KRAL FM","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8","hls":true},
     {"name":"Зимнее Любимое","group":"流行熱門","area":"俄羅斯","cc":"RU","url":"https://rr-zimlub.hostingradio.ru/zimlub96.aacp"},
     {"name":"Power POP","group":"搖滾與懷舊","area":"土耳其","cc":"TR","url":"https://listen.powerapp.com.tr/powerpop/128/chunks.m3u8","hls":true},
     {"name":"Radio 357","group":"流行熱門","area":"波蘭","cc":"PL","url":"https://n-11-21.dcs.redcdn.pl/sc/o2/radio357/live/radio357_pr.livx?preroll=0"},
@@ -37,9 +37,9 @@
     {"name":"ORF Hitradio Ö3 | HQ","group":"流行熱門","area":"奧地利","cc":"AT","url":"https://orf-live.ors-shoutcast.at/oe3-q2a"},
     {"name":"KRAL TÜRK FM","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://live.radyositesihazir.com/8032/stream"},
     {"name":"Alem Fm","group":"古典音樂","area":"土耳其","cc":"TR","url":"https://turkmedya.radyotvonline.net/alemfmaac"},
+    {"name":"Super Fm","group":"流行熱門","area":"土耳其","cc":"TR","url":"https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_SC"},
     {"name":"MANGORADIO","group":"世界綜合","area":"德國","cc":"DE","url":"https://mangoradio.stream.laut.fm/mangoradio"},
     {"name":"# 70s 80s 90s RdMix Network","group":"搖滾與懷舊","area":"加拿大","cc":"CA","url":"https://cast1.torontocast.com:1830/stream"},
-    {"name":"Super Fm","group":"流行熱門","area":"土耳其","cc":"TR","url":"https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_SC"},
     {"name":"WALM 2 HD","group":"古典音樂","area":"美國","cc":"US","url":"https://icecast.walmradio.com:8443/walm2"},
     {"name":"VİRGİN RADYO","group":"世界綜合","area":"土耳其","cc":"TR","url":"https://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_ITUNES.mp3"},
     {"name":"Русское Радио","group":"流行熱門","area":"俄羅斯","cc":"RU","url":"https://rusradio.hostingradio.ru/rusradio96.aacp"},
@@ -50,6 +50,6 @@
     {"name":"Radio Italia Solo Musica Italiana","group":"流行熱門","area":"義大利","cc":"IT","url":"https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/stream01/streamPlaylist.m3u8","hls":true},
     {"name":"Smooth Chill","group":"爵士與輕鬆","area":"英國","cc":"GB","url":"https://media-ssl.musicradio.com/ChillMP3"},
     {"name":"Radio Navahang","group":"流行熱門","area":"伊朗","cc":"IR","url":"https://navairan.com/;stream.nsv"},
-    {"name":"Rádio Jovem Pan 100.9 FM","group":"新聞與交通","area":"巴西","cc":"BR","url":"https://stream.zeno.fm/c45wbq2us3buv"}
+    {"name":"Kameme FM","group":"世界綜合","area":"肯亞","cc":"KE","url":"https://kamemefm-atunwadigital.streamguys1.com/kamemefm"}
   ]
 }
