@@ -1242,9 +1242,10 @@ function renderAlarmButton() {
   $("openAlarms").setAttribute("aria-label", next ? `鬧鐘，下一次 ${next}` : "鬧鐘");
 }
 // 超慢跑的入口：跑的時候顯示剩下的時間，程式點了才載入
-// 圖示照真正的超慢跑姿勢：身體挺直、小步伐、腳落在身體下方、手肘約 90 度
-const JOG_ICON = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="3.600" r="2.700" fill="currentColor" stroke="none"/><path stroke-width="3.200" d="M12.500 8.800L12.100 13.600"/><path d="M12 8.500L8.800 11.200 11 13.300M13 8.700L14.500 11.800 17.600 10.700"/><path d="M12.200 14L13.800 17.800 12.400 21.900 15 22M11.900 14L11.400 18 8 19.400 7.900 21.300"/></g>';
-$("openJogging").append(svg(JOG_ICON), el("span"));
+// 圖示照真正的超慢跑姿勢：挺直、小步伐、手肘約 90 度。6 格是一步，由 style.css 一格一格移動，不用重畫，幾乎不花運算
+const JOG_ICON = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="5.400" d="M13 3.9h.01M37 4h.01M61 3.9h.01M85 3.6h.01M109 3.4h.01M133 3.6h.01"/><path stroke-width="3.200" d="M12.5 9.1L12.1 13.6M36.5 9.2L36.1 13.7M60.5 9.1L60.1 13.6M84.5 8.8L84.1 13.3M108.5 8.6L108.1 13.1M132.5 8.8L132.1 13.3"/><path d="M11.9 14.1L13.4 17.5L13.5 21.2L15.6 22M12.3 8.9L9.3 10.9L12 13.7M11.9 14.1L11.5 17.8L8.5 20.1L9.6 22M12.3 8.9L13.6 12.1L17 10.3M35.9 14.2L37.5 17.6L36.5 21.2L38.6 22M36.3 9L33.5 11.3L36.4 13.8M35.9 14.2L36.3 17.9L32.7 19L34 20.8M36.3 9L37.3 12.4L40.8 10.8M59.9 14.1L60.8 17.7L59.5 21.2L61.6 22M60.3 8.9L58.1 11.7L61.6 13.5M59.9 14.1L61.3 17.5L57.6 18.3L59.1 19.9M60.3 8.9L60.4 12.3L64.2 11.7M83.9 13.8L83.2 17.5L82.5 21.2L84.6 22M84.3 8.6L83.2 11.9L87.1 12.5M83.9 13.8L86.3 16.6L82.9 18.2L84.6 19.6M84.3 8.6L83.2 11.9L87.1 12.5M107.9 13.6L106.9 17.2L105.8 20.8L107.6 22M108.3 8.4L108.4 11.9L112.2 11.2M107.9 13.6L110.8 16L108.3 18.7L110.1 19.9M108.3 8.4L106.1 11.2L109.6 13M131.9 13.8L131.4 17.5L129.1 20.4L130.6 22M132.3 8.6L133.3 11.9L136.8 10.4M131.9 13.8L134.6 16.3L133.2 19.8L135.2 20.8M132.3 8.6L129.5 10.8L132.4 13.4"/></g>';
+$("openJogging").append(el("i", {}, svg(JOG_ICON)), el("span"));
+$("openJogging").querySelector("svg").setAttribute("viewBox", "0 0 144 24");
 function renderJogButton() {
   $("openJogging").lastChild.textContent = jogging ? timeText(jogLeft()) : "";
   $("openJogging").classList.toggle("on", jogging);

@@ -311,6 +311,12 @@ svg { fill: currentColor; display: block; }
 .mini:has(span:not(:empty)) svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
 #openAlarms.on path { fill: currentColor; }
 #openJogging.on { background: var(--accent); color: var(--accent-ink); }
+/* 慢跑圖示：一步 1/3 秒，也就是每分鐘 180 步 */
+#openJogging i { --s: calc(38 * var(--u)); display: block; width: var(--s); height: var(--s); overflow: hidden; }
+#openJogging:has(span:not(:empty)) i { --s: calc(32 * var(--u)); }
+#openJogging svg { display: block; width: calc(6 * var(--s)); height: var(--s); will-change: transform; animation: jogging .33333s steps(6) infinite; }
+@keyframes jogging { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { #openJogging svg { animation: none; } }
 .controls { position: absolute; top: calc(92 * var(--u)); left: calc(.5 * var(--w)); width: calc(800 * var(--u)); height: calc(50 * var(--u)); }
 .controls > * { position: absolute; top: 0; height: calc(50 * var(--u)); }
 .skip { color: var(--accent); width: calc(64 * var(--u)); display: grid; place-items: center; }
