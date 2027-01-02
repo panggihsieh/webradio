@@ -1,4 +1,4 @@
-/* 新聞和兒童電台的即時字幕：按「字幕」才載入辨識程式和模型 */
+/* 新聞、兒童電台和 Podcast 的即時字幕：按「字幕」才載入辨識程式和模型 */
 const captions = {
   on: false,
   ready: false,
@@ -189,7 +189,7 @@ async function openFeed() {
   captionNote("聆聽中…");
   try {
     const { feed } = await import(`./captions/feed.js${CAPTION_VERSION}`);
-    await feed(station, stop.signal, hear);
+    await feed(station, stop.signal, hear, () => audio.currentTime);
   } catch (error) {
     if (stop.signal.aborted) return;
     console.error(error);
@@ -218,7 +218,7 @@ async function openTap() {
     captionNote(captions.lines.length || captions.partial.text ? "" : "聆聽中…");
   } catch (error) {
     console.error(error);
-    captionNote("這一台的聲音無法產生字幕。");
+    captionNote(`${currentStation().episode ? "這個節目" : "這一台"}的聲音無法產生字幕。`);
   }
 }
 
@@ -239,21 +239,29 @@ function syncCaptions() {
   if (!captions.ready) return;
   if (captions.blocked.has(s.url)) {
     closeTap();
-    captionNote("這一台不開放網頁讀取聲音，無法產生字幕。");
+    captionNote(`${s.episode ? "這個節目" : "這一台"}不開放網頁讀取聲音，無法產生字幕。`);
   } else if (captions.feeds && status === "playing") {
     if (!captions.source) openFeed();
   } else if (status === "playing" && !hls && !audio.crossOrigin) {
     // 要重新連線，瀏覽器才准網頁讀取這一台的聲音
-    captionNote("電台連線中…");
+    captionNote("連線中…");
     clearTimeout(captions.again);
     captions.again = setTimeout(() => captions.on && status === "playing" && !hls && !audio.crossOrigin && connect());
   } else if (status === "playing") {
     if (!captions.source) openTap();
   } else {
     closeTap();
-    captionNote(status === "loading" ? "電台連線中…" : "播放電台後就會出現字幕。");
+    captionNote(status === "loading" ? "連線中…" : "播放後就會出現字幕。");
   }
 }
+
+// Podcast 快轉或倒退：講到一半的句子不要和新位置的聲音接在一起
+audio.addEventListener("seeking", () => {
+  if (!captions.on || !episodeUrl) return;
+  captions.worker?.postMessage("reset");
+  captions.partial = { text: "", translated: "" };
+  renderCaptions();
+});
 
 function loadCaptions() {
   captionNote("準備中…");

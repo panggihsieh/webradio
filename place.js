@@ -1,11 +1,5 @@
 /* 播放時先跳出地球儀，標出電台在哪裡。第一次播放或打開選台才載入 */
 
-// 內建電台的國家：地區開頭不是外國名稱的都是台灣電台
-const AREA_CODES = { 英國: "GB", 德國: "DE", 瑞士: "CH", 法國: "FR", 荷蘭: "NL", 日本: "JP", 美國: "US" };
-const countryOf = (s) => {
-  if (s.cc || s.area === "國際" || s.group === "我的電台") return s.cc;
-  return Object.entries(AREA_CODES).find(([name]) => s.area.startsWith(name))?.[1] || "TW";
-};
 const countryName = new Intl.DisplayNames(["zh-Hant-TW"], { type: "region" });
 
 // 點了電台：先跳出地球儀標出國家，同時開始連線；看完後地球儀慢慢縮小消失。

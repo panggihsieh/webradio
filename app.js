@@ -444,12 +444,19 @@ function selectStation(url) {
   showSong(state.current.episode?.title || "");
 }
 
-// 模型只懂中文和英文；Newstalk 不開放網頁讀取聲音
-const CAPTION_SKIP = ["NHK World Radio Japan", "franceinfo", "rbb24 Inforadio", "Newstalk"];
+// 內建電台的國家：地區開頭不是外國名稱的都是台灣電台
+const AREA_CODES = { 英國: "GB", 德國: "DE", 瑞士: "CH", 法國: "FR", 荷蘭: "NL", 日本: "JP", 美國: "US" };
+const countryOf = (s) => {
+  if (s.cc || s.area === "國際" || s.group === "我的電台") return s.cc;
+  return Object.entries(AREA_CODES).find(([name]) => s.area.startsWith(name))?.[1] || "TW";
+};
+// 模型只懂中文和英文；Newstalk 和後面四個 Podcast 不開放網頁讀取聲音
+const CAPTION_SKIP = ["NHK World Radio Japan", "franceinfo", "rbb24 Inforadio", "Newstalk", "公視每日新聞", "小朋友日報", "BBC Global News Podcast", "Hard Fork"];
 // 字幕只給新聞和說話為主的電台；其他分類裡以談話或說故事為主的列在這裡
 const CAPTION_TALK = ["Fun Radio For Kids 睡前故事（童話）", "蛤蜊講故事（童話）", "飛碟電台"];
 const ENGLISH_LANDS = ["GB", "US", "AU", "NZ", "IE", "CA"];
 function canCaption(s) {
+  if (s.episode) return !CAPTION_SKIP.includes(s.name);
   if (CAPTION_TALK.includes(s.name)) return true;
   if (s.group !== "新聞與交通") return false;
   return STATIONS.some((mine) => mine.url === s.url) ? !CAPTION_SKIP.includes(s.name) : ENGLISH_LANDS.includes(s.cc);
@@ -695,7 +702,7 @@ async function connect() {
     if (id === session && state.heard[episodeUrl]) audio.currentTime = state.heard[episodeUrl]; // 從上次聽到的地方繼續
   };
   // 字幕要讀取聲音，得用允許跨網站讀取的方式連線
-  audio.crossOrigin = typeof captions !== "undefined" && captions.on && captions.ready && !captions.feeds && !captions.blocked.has(url) ? "anonymous" : null;
+  audio.crossOrigin = typeof captions !== "undefined" && captions.on && captions.ready && !captions.feeds && !captions.blocked.has(url) && canCaption(currentStation()) ? "anonymous" : null;
   setStatus("loading");
   timer = setTimeout(() => fail(id), CONNECT_TIMEOUT);
   audio.onplaying = () => {
