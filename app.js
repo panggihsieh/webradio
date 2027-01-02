@@ -453,12 +453,30 @@ function canCaption(s) {
   return STATIONS.some((mine) => mine.url === s.url) ? !CAPTION_SKIP.includes(s.name) : ENGLISH_LANDS.includes(s.cc);
 }
 
+// 跑馬燈：台名和曲名放不下時，來回慢慢捲動
+function roll(line) {
+  const inner = line.firstElementChild;
+  const extra = inner.scrollWidth - line.clientWidth;
+  line.classList.toggle("long", extra > 1);
+  inner.style.setProperty("--shift", `${-extra}px`);
+  inner.style.setProperty("--time", `${4 + extra / 25}s`);
+}
+addEventListener("resize", () => {
+  roll($("radioName"));
+  roll($("radioSong"));
+});
+let shownName = "";
 function renderRadio() {
   const s = currentStation();
   const text = { stopped: sleepDone ? "定時已到，停止播放" : movedAway ? "已改由其他分頁播放" : "未播放", loading: "連線中…", tap: "點一下畫面接著播", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
   $("radioMeta").textContent = status === "tap" ? text : `${s.group} · ${placeOf(s)} / ${text}`; // 提示要完整看得到
   $("stationArea").textContent = $("radioMeta").textContent;
-  $("radioName").textContent = s.name;
+  const nameKey = `${s.name}|${Boolean(song)}`; // 有曲名時台名的字比較小，要重新量
+  if (nameKey !== shownName) {
+    shownName = nameKey;
+    $("radioName").firstElementChild.textContent = $("radioName").title = s.name;
+    roll($("radioName"));
+  }
   const starred = isStarred(s);
   $("radioStar").setAttribute("aria-pressed", starred);
   $("radioStar").setAttribute("aria-label", `收藏 ${s.name}`);
@@ -618,11 +636,7 @@ function showSong(text) {
   line.title = text;
   line.hidden = !text;
   document.body.classList.toggle("has-song", Boolean(text));
-  // 太長的曲名左右慢慢捲動
-  const extra = inner.scrollWidth - line.clientWidth;
-  line.classList.toggle("long", extra > 0);
-  inner.style.setProperty("--shift", `${(-extra / line.clientWidth) * 100}cqw`);
-  inner.style.setProperty("--time", `${4 + extra / 25}s`);
+  roll(line);
   renderRadio();
 }
 
