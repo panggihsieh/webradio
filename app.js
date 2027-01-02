@@ -395,6 +395,8 @@ let timer = 0;
 let sleepEnd = 0; // 定時停止的時刻；0 是沒有在倒數
 let sleepDone = false; // 是定時到了才停的
 let movedAway = false; // 是別的分頁開始播放才停的
+let jogging = false; // 超慢跑進行中，由 jog.js 控制
+let jogHeld = false; // 超慢跑是從鎖定畫面暫停的，在那裡按播放就接著跑
 
 // 古典電台另外標出類型，例如「歌劇 · 法國」
 const placeOf = (s) => (s.kind ? `${s.kind} · ${s.area}` : s.area);
@@ -487,8 +489,9 @@ function renderRadio() {
   document.body.classList.toggle("playing", status === "playing");
   $("play").setAttribute("aria-label", active ? "停止" : "播放");
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: song || s.name, artist: song ? s.name : `${s.group} · ${placeOf(s)}` });
-    navigator.mediaSession.playbackState = active ? "playing" : "paused";
+    const jogOnly = !active && (jogging || jogHeld);
+    navigator.mediaSession.metadata = new MediaMetadata(jogOnly ? { title: "超慢跑", artist: "每分鐘 180 步" } : { title: song || s.name, artist: song ? s.name : `${s.group} · ${placeOf(s)}` });
+    navigator.mediaSession.playbackState = active || jogging ? "playing" : "paused";
   }
   if (typeof captions !== "undefined") syncCaptions();
   else if (canCaption(s)) need("captions.js").catch(() => {}); // 有字幕的電台才載入，載入後會自己更新按鈕
@@ -809,7 +812,7 @@ if (tabs) {
 function start(url) {
   retries = 0;
   countPlay = true;
-  sleepDone = movedAway = false;
+  sleepDone = movedAway = jogHeld = false;
   takeSound();
   if (!sleepEnd) startSleep(); // 換台時繼續原來的倒數
   if (url) selectStation(url);
@@ -856,9 +859,16 @@ $("placePrev").onclick = () => step(-1);
 $("placeNext").onclick = () => step(1);
 if ("mediaSession" in navigator) {
   const on = (name, fn) => navigator.mediaSession.setActionHandler(name, fn);
-  on("play", () => start());
-  on("pause", stop);
-  on("stop", stop);
+  // 電台和節拍一起響時先停電台；只剩節拍時才暫停超慢跑
+  const pause = () => {
+    const jogOnly = jogging && status !== "playing" && status !== "loading";
+    if (!jogOnly) return stop();
+    jogHeld = true;
+    setJogging(false);
+  };
+  on("play", () => (jogHeld ? setJogging(true) : start()));
+  on("pause", pause);
+  on("stop", pause);
   on("previoustrack", () => step(-1));
   on("nexttrack", () => step(1));
 }
@@ -1125,7 +1135,6 @@ let checkedMinute = 0;
 let wakeLock = null;
 
 const alarmsWanted = () => state.chime !== "0" || state.alarms.some((a) => a.on);
-let jogging = false; // 超慢跑進行中，由 jog.js 控制
 const bellWanted = () => alarmsWanted() || Boolean(state.timer?.end) || jogging;
 
 const RING_TIME = 60000;

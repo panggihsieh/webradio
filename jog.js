@@ -4,13 +4,13 @@ const JOG_TIMES = [20, 30, 40, 60];
 const JOG_CYCLE = 2 / 3; // 左右各一步的秒數，180 步／分
 const JOG_MINUTE = 60000;
 const run = { done: 0, since: 0, counted: 0 }; // 已經跑了幾毫秒；since 是這一段的開始時刻，0 表示暫停；counted 是已經算進今天的
-let beat = null; // { ctx, gain, source, from }
+let beat = null; // { ctx, gain, source, from }；iPhone 是 { tone, volume, url }
+// iPhone 不讓網頁調低電台，鎖定螢幕後也會停掉 Web Audio；所以節拍改成和電台一樣用 <audio> 播放，而且不自動降低
+const IPHONE = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /* ---------- 節拍：把六步的聲音做成剛好兩秒，由瀏覽器無縫重複，不靠計時器，才不會忽快忽慢 ---------- */
-function beatSound(ctx) {
-  const rate = ctx.sampleRate;
-  const buffer = ctx.createBuffer(1, rate * 2, rate);
-  const data = buffer.getChannelData(0);
+function beatWave(rate) {
+  const data = new Float32Array(rate * 2);
   for (let step = 0; step < 6; step++) {
     const from = Math.round((step * rate) / 3);
     const pitch = step % 2 ? 760 : 1020; // 左右腳一高一低
@@ -20,19 +20,72 @@ function beatSound(ctx) {
       data[from + i] = 0.7 * wave * Math.exp(-t * 55) * Math.min(1, t * 1500);
     }
   }
+  return data;
+}
+function beatSound(ctx) {
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  buffer.copyToChannel(beatWave(ctx.sampleRate), 0);
   return buffer;
+}
+// 給 iPhone 的節拍檔：5 分鐘的 WAV，音量直接做在裡面（<audio> 的音量在 iPhone 不能調）。波形壓飽滿一點，才不會被音樂蓋過
+const TONE_RATE = 16000;
+const TONE_LOOPS = 150; // 每一段 2 秒
+function toneFile(volume) {
+  const pcm = Int16Array.from(beatWave(TONE_RATE), (v) => 32000 * volume * Math.tanh(3 * v));
+  const size = pcm.byteLength * TONE_LOOPS;
+  const head = new DataView(new ArrayBuffer(44));
+  const text = (at, word) => [...word].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  head.setUint32(4, 36 + size, true);
+  text(8, "WAVEfmt ");
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, 1, true);
+  head.setUint32(24, TONE_RATE, true);
+  head.setUint32(28, TONE_RATE * 2, true);
+  head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true);
+  text(36, "data");
+  head.setUint32(40, size, true);
+  return URL.createObjectURL(new Blob([head, ...Array(TONE_LOOPS).fill(pcm)], { type: "audio/wav" }));
+}
+let toneTimer = 0;
+function playTone() {
+  clearTimeout(toneTimer);
+  if (!beat) {
+    const tone = new Audio();
+    tone.loop = true;
+    tone.addEventListener("timeupdate", () => jogging && jogLeft() <= 0 && checkJog()); // 鎖定螢幕時計時器較慢，另外檢查
+    beat = { tone };
+  }
+  if (beat.volume !== state.jogVolume) {
+    const old = beat.url;
+    beat.volume = state.jogVolume;
+    beat.tone.src = beat.url = toneFile(beat.volume / 100);
+    if (old) URL.revokeObjectURL(old);
+  }
+  beat.tone.play().catch(() => {}); // 播不出來時 checkJog 每秒再試
 }
 const radioHeard = () => status === "playing" && !state.muted && state.volume > 0;
 // 只調節拍自己的音量，不動電台；電台有聲音時自動降到平常音量的 jogRatio %。慢慢變化，聽起來才不突兀
 function levelBeat() {
-  const volume = Math.round(radioHeard() ? (state.jogVolume * state.jogRatio) / 100 : state.jogVolume);
+  const lowered = radioHeard() && !IPHONE;
+  const volume = Math.round(lowered ? (state.jogVolume * state.jogRatio) / 100 : state.jogVolume);
   const level = ringing && !silentRing ? 0 : (volume / 100) ** 2; // 鬧鐘響時先讓它安靜
-  beat?.gain.gain.setTargetAtTime(level, beat.ctx.currentTime, 0.12);
+  if (beat?.tone) {
+    beat.tone.muted = !level;
+    clearTimeout(toneTimer);
+    if (jogging && beat.volume !== state.jogVolume) toneTimer = setTimeout(playTone, 250); // 拖完滑桿才換
+  } else beat?.gain.gain.setTargetAtTime(level, beat.ctx.currentTime, 0.12);
   $("jogVolume").value = state.jogVolume;
-  $("jogVolumeText").textContent = `${state.jogVolume}%${radioHeard() ? `，電台播放中降為 ${volume}%` : ""}`;
+  $("jogVolumeText").textContent = `${state.jogVolume}%${lowered ? `，電台播放中降為 ${volume}%` : ""}`;
   for (const button of $("jogRatios").children) button.setAttribute("aria-pressed", button.value === String(state.jogRatio));
 }
 function startBeat() {
+  if (IPHONE) {
+    playTone();
+    return levelBeat();
+  }
   if (!beat) {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     beat = { ctx, gain: ctx.createGain(), sound: beatSound(ctx) };
@@ -40,7 +93,6 @@ function startBeat() {
     beat.gain.connect(ctx.destination);
   }
   const { ctx, gain, sound } = beat;
-  if (navigator.audioSession) navigator.audioSession.type = "playback"; // iPhone 開了靜音鍵也聽得到
   ctx.resume();
   levelBeat();
   const source = ctx.createBufferSource();
@@ -52,16 +104,18 @@ function startBeat() {
   beat.source = source;
 }
 function stopBeat() {
+  clearTimeout(toneTimer);
+  beat?.tone?.pause();
   if (!beat?.source) return;
   beat.source.onended = null;
   beat.source.stop();
   beat.source = null;
   beat.ctx.suspend();
-  if (navigator.audioSession) navigator.audioSession.type = "auto";
 }
 // 現在跑到一個循環的哪裡：0 是右腳落地，0.5 是左腳落地
 function jogPhase() {
-  const { ctx, from } = beat;
+  const { ctx, from, tone } = beat;
+  if (tone) return ((tone.paused ? performance.now() / 1000 : tone.currentTime) / JOG_CYCLE) % 1;
   const now = ctx.state === "running" ? ctx.currentTime - from - (ctx.outputLatency || ctx.baseLatency || 0) : performance.now() / 1000;
   return (((now / JOG_CYCLE) % 1) + 1) % 1;
 }
@@ -104,6 +158,7 @@ function setJogging(on) {
   run.done = jogDone();
   run.since = on ? Date.now() : 0;
   jogging = on;
+  if (on) jogHeld = false;
   countDay();
   if (!on && state.jogDay) saveOnly("jogDay");
   stopBeat();
@@ -114,6 +169,7 @@ function setJogging(on) {
   }
   renderJog();
   levelBeat();
+  renderRadio(); // 鎖定畫面顯示的內容
   updateWakeLock();
 }
 function checkJog() {
@@ -121,15 +177,18 @@ function checkJog() {
   countDay();
   if (jogLeft() > 0) {
     if (jogHours() > hours && squatsDue() > 0) saySquat();
-    if (beat.ctx.state !== "running") beat.ctx.resume(); // 接完電話或從背景回來
+    // 接完電話或從背景回來
+    if (beat.tone) beat.tone.paused && playTone();
+    else if (beat.ctx.state !== "running") beat.ctx.resume();
     return renderJog();
   }
-  if (beat.source) stopBeat();
+  stopBeat();
   if (ringing && !trying) return renderJog(); // 等鬧鐘響完再通知
   resetJog();
   ring("時間到", { text: `超慢跑 ${state.jog} 分鐘完成！${squatsDue() > 0 ? `記得深蹲 ${SQUATS} 次，再` : ""}喝口水，${squatsDue() > 0 ? "" : "再"}慢慢走一走。`, sound: state.timerSound });
 }
 function resetJog() {
+  jogHeld = false;
   setJogging(false);
   run.done = run.counted = 0;
   renderJog();
@@ -419,6 +478,10 @@ $("jogRatios").append(
     }),
   ),
 );
+if (IPHONE) {
+  $("jogRatios").hidden = true;
+  $("jogRatioText").textContent = "iPhone 不能單獨調小電台，所以節拍不會自動降低。聽不清楚就把節拍調大。";
+}
 function openJog() {
   levelBeat();
   renderJog();
