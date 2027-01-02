@@ -455,8 +455,8 @@ function canCaption(s) {
 
 function renderRadio() {
   const s = currentStation();
-  const text = { stopped: sleepDone ? "定時已到，停止播放" : movedAway ? "已改由其他分頁播放" : "未播放", loading: "連線中…", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
-  $("radioMeta").textContent = `${s.group} · ${placeOf(s)} / ${text}`;
+  const text = { stopped: sleepDone ? "定時已到，停止播放" : movedAway ? "已改由其他分頁播放" : "未播放", loading: "連線中…", tap: "點一下畫面接著播", playing: "播放中", error: "無法播放，請換一台或稍後再試" }[status];
+  $("radioMeta").textContent = status === "tap" ? text : `${s.group} · ${placeOf(s)} / ${text}`; // 提示要完整看得到
   $("stationArea").textContent = $("radioMeta").textContent;
   $("radioName").textContent = s.name;
   const starred = isStarred(s);
@@ -727,8 +727,45 @@ async function connect() {
     }
     await audio.play();
   } catch (error) {
+    if (error.name === "NotAllowedError" && id === session) return waitForTap();
     if (error.name !== "AbortError") fail(id);
   }
+}
+// 瀏覽器不准自動出聲時（多半是重新整理之後），等使用者碰一下畫面再播
+function waitForTap() {
+  disconnect();
+  retries = 0;
+  setStatus("tap");
+}
+for (const type of ["touchend", "click", "keydown"]) {
+  addEventListener(type, (e) => {
+    if (status !== "tap" || (type !== "click" && e.target.closest?.("button, a, input, select, label"))) return; // 按的是按鈕，就等按鈕自己先處理
+    connect();
+  });
+}
+// 播放中重新整理，開啟後接著播；定時停止也接著倒數。只記在這個分頁，關掉就不算
+const RESUME_KEY = "webradio-resume";
+addEventListener("pagehide", () => {
+  try {
+    if (["playing", "loading", "tap"].includes(status)) sessionStorage.setItem(RESUME_KEY, JSON.stringify({ at: Date.now(), sleepEnd }));
+    else sessionStorage.removeItem(RESUME_KEY);
+  } catch {
+    // 不能暫存時就不接著播
+  }
+});
+function resume() {
+  let last = null;
+  try {
+    last = JSON.parse(sessionStorage.getItem(RESUME_KEY));
+    sessionStorage.removeItem(RESUME_KEY);
+  } catch {
+    return;
+  }
+  const now = Date.now();
+  if (!last || now - last.at > 60000 || (last.sleepEnd && last.sleepEnd <= now)) return;
+  sleepEnd = last.sleepEnd;
+  takeSound();
+  connect();
 }
 function fail(id) {
   if (id !== session) return;
@@ -750,7 +787,7 @@ const takeSound = () => tabs?.postMessage("");
 if (tabs) {
   tabs.onmessage = () => {
     if (jogging) setJogging(false);
-    if (status !== "playing" && status !== "loading") return;
+    if (!["playing", "loading", "tap"].includes(status)) return;
     movedAway = true;
     stop();
   };
@@ -1564,6 +1601,7 @@ try {
 } catch {
   // 不能暫存時只是少一句完成訊息
 }
+resume();
 setInterval(() => tick(), 1000);
 setInterval(() => loadForecast(), 30 * 60000);
 document.addEventListener("visibilitychange", () => {
